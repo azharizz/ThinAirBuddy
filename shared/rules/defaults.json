@@ -1,0 +1,308 @@
+{
+  "version": 1,
+  "lls": {
+    "amsMin": 3,
+    "headacheMin": 1,
+    "bands": {
+      "mild": [
+        3,
+        5
+      ],
+      "moderate": [
+        6,
+        9
+      ],
+      "severe": [
+        10,
+        12
+      ]
+    }
+  },
+  "plan": {
+    "ruleAboveM": 3000,
+    "maxSleepGainM": 500,
+    "maxAscendingNightsInRow": 3,
+    "riskAboveM": 2500
+  },
+  "descent": {
+    "minDropM": 300,
+    "maxDropM": 1000
+  },
+  "breath": {
+    "warnPerMin": 30
+  },
+  "recheckHours": {
+    "no_higher": 4,
+    "ok": 12
+  },
+  "tokenBudget": 1000,
+  "callBudget": {
+    "check": 3,
+    "setup": 3
+  },
+  "timeouts": {
+    "deviceMs": 4000,
+    "cloudMs": 8000
+  },
+  "accuracyBarPoints": 3,
+  "models": {
+    "cloudLite": "gemini-3.5-flash-lite",
+    "cloudAgent": "gemini-3.8-flash"
+  },
+  "routerPolicy": {
+    "extract": {
+      "sensitive": true,
+      "cloudOnly": false,
+      "schema": "symptoms",
+      "model": "cloudLite"
+    },
+    "followup": {
+      "sensitive": true,
+      "cloudOnly": false,
+      "schema": "followup",
+      "model": "cloudLite"
+    },
+    "explain": {
+      "sensitive": false,
+      "cloudOnly": false,
+      "schema": "explain",
+      "model": "cloudLite"
+    },
+    "ask": {
+      "sensitive": false,
+      "cloudOnly": false,
+      "schema": "answer",
+      "model": "cloudLite"
+    },
+    "medq": {
+      "sensitive": false,
+      "cloudOnly": true,
+      "schema": "medAnswer",
+      "model": "cloudLite",
+      "grounding": "search"
+    },
+    "packRead": {
+      "sensitive": false,
+      "cloudOnly": true,
+      "schema": "itinerary",
+      "model": "cloudAgent"
+    },
+    "packPlaces": {
+      "sensitive": false,
+      "cloudOnly": true,
+      "schema": "places",
+      "model": "cloudAgent",
+      "grounding": "maps"
+    },
+    "packFix": {
+      "sensitive": false,
+      "cloudOnly": true,
+      "schema": "itinerary",
+      "model": "cloudAgent"
+    }
+  },
+  "ruleText": {
+    "R-HACE": "Brain-swelling warning sign (HACE): confusion, can't walk heel-to-toe, or very drowsy. WMS: descend now.",
+    "R-HAPE": "Fluid-in-lungs warning sign (HAPE): breathless at rest, frothy/pink cough, blue lips or very fast breathing at rest. WMS: descend now.",
+    "R-WORSE": "Altitude sickness getting worse. WMS: never wait, descend.",
+    "R-AMS": "Lake Louise score of 3 or more with a headache = acute mountain sickness. WMS: don't go higher until it's gone.",
+    "R-OK": "No altitude sickness by the Lake Louise score.",
+    "R-GAIN": "Above 3,000 m, sleep no more than ~500 m higher than the night before (WMS).",
+    "R-REST": "Above 3,000 m, take a rest day every 3–4 days (WMS).",
+    "R-PERSON": "Someone has altitude sickness today: nobody with symptoms goes higher (WMS)."
+  },
+  "redFlagRule": {
+    "confusion": "R-HACE",
+    "ataxia": "R-HACE",
+    "drowsy": "R-HACE",
+    "breathless_rest": "R-HAPE",
+    "cough_froth": "R-HAPE",
+    "blue_lips": "R-HAPE",
+    "fast_breathing": "R-HAPE",
+    "worse_after_rest": "R-WORSE"
+  },
+  "negations": [
+    "no",
+    "not",
+    "isn't",
+    "isnt",
+    "doesn't",
+    "doesnt",
+    "don't",
+    "dont",
+    "didn't",
+    "without",
+    "never",
+    "sin",
+    "nunca",
+    "tampoco",
+    "ni"
+  ],
+  "redFlagKeywords": {
+    "confusion": [
+      "confused",
+      "confusion",
+      "disoriented",
+      "not making sense",
+      "doesn't know where",
+      "does not know where",
+      "talking nonsense",
+      "acting strange",
+      "acting weird",
+      "behaving oddly",
+      "confundido",
+      "confundida",
+      "desorientado",
+      "desorientada",
+      "no sabe donde",
+      "dice cosas sin sentido"
+    ],
+    "ataxia": [
+      "wobbly",
+      "can't walk straight",
+      "cannot walk straight",
+      "can't walk in a straight line",
+      "stumbling",
+      "staggering",
+      "unsteady",
+      "losing balance",
+      "lost balance",
+      "walks like drunk",
+      "walking like drunk",
+      "tambalea",
+      "tambaleando",
+      "no puede caminar recto",
+      "pierde el equilibrio"
+    ],
+    "drowsy": [
+      "can't wake",
+      "cannot wake",
+      "hard to wake",
+      "won't wake",
+      "very drowsy",
+      "extremely sleepy",
+      "keeps passing out",
+      "unresponsive",
+      "no despierta",
+      "muy somnoliento",
+      "muy somnolienta",
+      "no responde"
+    ],
+    "breathless_rest": [
+      "breathless at rest",
+      "breathless resting",
+      "breathless sitting",
+      "breathless even sitting",
+      "breathless lying",
+      "short of breath at rest",
+      "short of breath sitting",
+      "short of breath lying",
+      "out of breath sitting",
+      "out of breath at rest",
+      "out of breath lying",
+      "can't breathe lying",
+      "can't catch my breath even resting",
+      "can't catch his breath even resting",
+      "can't catch her breath even resting",
+      "struggling to breathe at rest",
+      "falta el aire en reposo",
+      "me falta el aire sentado",
+      "le falta el aire sentado",
+      "no puede respirar acostado",
+      "ahogo en reposo"
+    ],
+    "cough_froth": [
+      "pink spit",
+      "pink sputum",
+      "pink phlegm",
+      "pink foam",
+      "frothy",
+      "foamy",
+      "coughing up blood",
+      "coughing blood",
+      "gurgling",
+      "rattling chest",
+      "rattly chest",
+      "esputo rosado",
+      "flema rosada",
+      "espuma",
+      "tos con sangre"
+    ],
+    "blue_lips": [
+      "blue lips",
+      "lips are blue",
+      "lips look blue",
+      "lips turned blue",
+      "bluish lips",
+      "blue fingertips",
+      "fingernails are blue",
+      "labios azules",
+      "labios morados"
+    ],
+    "worse_after_rest": [
+      "worse after the rest day",
+      "worse despite rest",
+      "worse even after resting",
+      "not better after rest",
+      "still worse after rest",
+      "peor despues de descansar",
+      "peor a pesar del descanso"
+    ]
+  },
+  "medicineWords": [
+    "ibuprofen",
+    "advil",
+    "paracetamol",
+    "acetaminophen",
+    "tylenol",
+    "aspirin",
+    "acetazolamide",
+    "diamox",
+    "dexamethasone",
+    "nifedipine",
+    "sildenafil",
+    "tadalafil",
+    "codeine",
+    "tramadol",
+    "zolpidem",
+    "sleeping pill",
+    "melatonin",
+    "antibiotic",
+    "amoxicillin",
+    "metformin",
+    "insulin",
+    "amlodipine",
+    "lisinopril",
+    "losartan",
+    "enalapril",
+    "beta blocker",
+    "propranolol",
+    "medicine",
+    "medication",
+    "pill",
+    "pills",
+    "tablet",
+    "tablets",
+    "drug",
+    "dose",
+    "pastilla",
+    "pastillas",
+    "medicamento",
+    "medicina",
+    "dosis",
+    "ibuprofeno",
+    "paracetamol",
+    "aspirina",
+    "antibiotics",
+    "medicines",
+    "drugs",
+    "doses"
+  ],
+  "outboxPriority": {
+    "evac": 0,
+    "check": 1,
+    "question": 2,
+    "summary": 3,
+    "other": 9
+  }
+}

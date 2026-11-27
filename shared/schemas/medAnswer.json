@@ -1,0 +1,8 @@
+{
+  "type": "object",
+  "properties": {
+    "answer": { "type": "string", "maxLength": 600 },
+    "caution": { "type": "string", "maxLength": 240 }
+  },
+  "required": ["answer", "caution"]
+}

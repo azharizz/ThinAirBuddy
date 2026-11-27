@@ -1,0 +1,8 @@
+{
+  "type": "object",
+  "properties": {
+    "symptom": { "type": "string", "enum": ["headache", "gi", "fatigue", "dizziness"] },
+    "question": { "type": "string", "maxLength": 140 }
+  },
+  "required": ["symptom", "question"]
+}

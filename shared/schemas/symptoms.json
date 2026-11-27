@@ -1,0 +1,12 @@
+{
+  "type": "object",
+  "properties": {
+    "headache":  { "type": "integer", "minimum": 0, "maximum": 3 },
+    "gi":        { "type": "integer", "minimum": 0, "maximum": 3 },
+    "fatigue":   { "type": "integer", "minimum": 0, "maximum": 3 },
+    "dizziness": { "type": "integer", "minimum": 0, "maximum": 3 },
+    "hints": { "type": "array", "maxItems": 7, "items": { "type": "string", "enum": ["confusion", "ataxia", "drowsy", "breathless_rest", "cough_froth", "blue_lips", "worse_after_rest"] } },
+    "unclear": { "type": "boolean" }
+  },
+  "required": ["headache", "gi", "fatigue", "dizziness", "hints", "unclear"]
+}

@@ -1,0 +1,32 @@
+rules_version = '2';
+// Altitude Trek Guard: one trip = one random id (t- + 20 hex). Knowing the id is the only key (the trekker shares
+// the receiver link with their agency/family). Cloud data has person CODES, scores, red-flag ids and GPS only:
+// names, medicines and the person's own words never leave the phone (PRODUCT.md §6.7).
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signedIn() { return request.auth != null; }
+    function tripId(t) { return t.matches('t-[0-9a-f]{20}'); }
+
+    match /trips/{tid} {
+      allow read: if signedIn() && tripId(tid);
+      allow create, update: if signedIn() && tripId(tid)
+        && request.resource.data.keys().hasOnly(['routeName', 'startDate', 'packVersion', 'people', 'updatedAt'])
+        && request.resource.data.people is int && request.resource.data.people <= 30;
+
+      match /checks/{id} {
+        allow read: if signedIn() && tripId(tid);
+        allow create, update: if signedIn() && tripId(tid)
+          && request.resource.data.keys().hasOnly(['personCode', 'time', 'altM', 'lat', 'lng', 'lls', 'tests', 'redFlags', 'verdict', 'ruleIds', 'inferredBy', 'updatedAt'])
+          && request.resource.data.personCode.matches('P[0-9]{1,2}')
+          && request.resource.data.verdict in ['ok', 'no_higher', 'go_down'];
+      }
+      match /evac/{id} {
+        allow read: if signedIn() && tripId(tid);
+        allow create, update: if signedIn() && tripId(tid)
+          && request.resource.data.keys().hasOnly(['personCode', 'verdict', 'total', 'redFlags', 'lat', 'lng', 'createdAt', 'status', 'sms', 'updatedAt'])
+          && request.resource.data.personCode.matches('P[0-9]{1,2}')
+          && request.resource.data.sms.size() <= 160;
+      }
+    }
+  }
+}

@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thin Air Buddy — UX mock</title>
+<!-- UX mock only. No backend, no AI, no Firebase. All "AI" output is canned. Safe to delete. -->
+<style>
+  :root{--g:#1f9d55;--a:#e8900c;--r:#d62828;--dev:#1f9d55;--cloud:#2b6cb0;--ink:#14213d;--mut:#6b7280;--bg:#eef2f6;--card:#fff;--line:#e3e8ee}
+  *{box-sizing:border-box}
+  body{margin:0;font:15px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--bg)}
+  header{padding:14px 20px 4px;text-align:center}
+  header h1{margin:0;font-size:18px}
+  header p{margin:2px 0 0;color:var(--mut);font-size:13px}
+  /* the one line */
+  .flow{display:flex;justify-content:center;align-items:center;gap:6px;padding:10px;flex-wrap:wrap}
+  .step{padding:6px 12px;border-radius:999px;background:#fff;border:1px solid var(--line);font-weight:600;font-size:13px;color:var(--mut)}
+  .step.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .arrow{color:var(--mut)}
+  .wrap{display:flex;gap:24px;justify-content:center;align-items:flex-start;padding:8px 16px 40px;flex-wrap:wrap}
+  /* phone */
+  .phone{width:380px;height:760px;background:#f7f9fb;border:10px solid #111;border-radius:40px;overflow:hidden;display:flex;flex-direction:column;position:relative;box-shadow:0 20px 50px #0003}
+  .status{display:flex;justify-content:space-between;align-items:center;padding:8px 16px;font-size:12px;background:#fff;border-bottom:1px solid var(--line)}
+  .sig{cursor:pointer;padding:3px 8px;border-radius:999px;font-weight:700}
+  .sig.off{background:#fde2e2;color:var(--r)} .sig.on{background:#dcf5e5;color:var(--g)}
+  .screen{flex:1;overflow-y:auto;padding:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;margin-bottom:12px}
+  h2{font-size:20px;margin:4px 0 10px} h3{font-size:14px;margin:0 0 6px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em}
+  .btn{display:block;width:100%;padding:16px;border:0;border-radius:14px;font-size:17px;font-weight:700;cursor:pointer;background:var(--ink);color:#fff;margin-top:8px}
+  .btn.ghost{background:#fff;color:var(--ink);border:2px solid var(--line)}
+  .btn.g{background:var(--g)} .btn.a{background:var(--a)} .btn.r{background:var(--r)}
+  .row{display:flex;gap:8px;align-items:center}
+  .grow{flex:1}
+  .mut{color:var(--mut);font-size:13px}
+  textarea{width:100%;height:90px;border:1px solid var(--line);border-radius:10px;padding:8px;font:13px system-ui;resize:none}
+  .badge{display:inline-block;font-size:11px;font-weight:700;padding:2px 7px;border-radius:999px;color:#fff;vertical-align:middle}
+  .badge.dev{background:var(--dev)} .badge.cloud{background:var(--cloud)} .badge.code{background:#555}
+  .person{display:flex;align-items:center;gap:10px;padding:12px;border-radius:14px;border:1px solid var(--line);background:#fff;margin-bottom:8px;cursor:pointer}
+  .person:hover{border-color:var(--ink)}
+  .dot{width:18px;height:18px;border-radius:50%;flex:none}
+  .dot.ok{background:var(--g)} .dot.no_higher{background:var(--a)} .dot.go_down{background:var(--r)} .dot.none{background:#cbd5e1}
+  .warn{background:#fff6e5;border:1px solid #f6d08a;border-radius:12px;padding:10px;font-size:14px;margin-bottom:12px}
+  .mic{width:130px;height:130px;border-radius:50%;border:0;background:var(--ink);color:#fff;font-size:44px;display:block;margin:10px auto;cursor:pointer}
+  .mic.listen{animation:p 1s infinite}
+  @keyframes p{50%{box-shadow:0 0 0 18px #14213d22}}
+  .say{display:block;width:100%;text-align:left;padding:10px;border:1px dashed #b6c2d1;border-radius:12px;background:#fff;margin-bottom:6px;cursor:pointer;font-size:14px}
+  .say:hover{border-style:solid}
+  .sym{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .chip{padding:8px;border-radius:10px;background:#f1f5f9;cursor:pointer;font-size:14px;display:flex;justify-content:space-between}
+  .chip b{font-size:16px}
+  .quote{font-style:italic;background:#f1f5f9;border-radius:10px;padding:8px;margin-bottom:8px}
+  .tri{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+  .tri .btn{padding:14px 4px;font-size:15px}
+  .verdict{border-radius:18px;padding:18px;color:#fff;text-align:center;margin-bottom:12px}
+  .verdict.ok{background:var(--g)} .verdict.no_higher{background:var(--a)} .verdict.go_down{background:var(--r)}
+  .verdict .big{font-size:26px;font-weight:800}
+  .rule{font-size:13px;border-left:4px solid var(--ink);padding:4px 8px;margin:4px 0;background:#f8fafc}
+  .sms{font:12px ui-monospace,monospace;background:#111;color:#9fe8b0;padding:8px;border-radius:8px;word-break:break-all}
+  .toast{position:absolute;left:12px;right:12px;bottom:14px;background:var(--ink);color:#fff;padding:12px 14px;border-radius:14px;font-size:14px;display:none;cursor:pointer;z-index:5}
+  .notif{position:absolute;left:10px;right:10px;top:40px;background:#fff;border:2px solid var(--a);border-radius:16px;padding:12px;box-shadow:0 10px 30px #0003;display:none;cursor:pointer;z-index:6}
+  .disc{font-size:11px;color:var(--mut);text-align:center;margin-top:8px}
+  /* side panels */
+  .side{width:340px;display:flex;flex-direction:column;gap:16px}
+  .panel{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px}
+  .panel h4{margin:0 0 8px}
+  .log{font:12px ui-monospace,monospace;max-height:300px;overflow-y:auto}
+  .log div{padding:3px 0;border-bottom:1px solid #f1f5f9}
+  .count{display:flex;gap:8px;margin-bottom:8px} .count div{flex:1;text-align:center;background:#f8fafc;border-radius:10px;padding:6px;font-size:12px} .count b{display:block;font-size:20px}
+  .recv div{padding:6px 0;border-bottom:1px solid #f1f5f9;font-size:13px}
+  .pika{width:46px;height:46px;flex:none;border-radius:12px}
+  .ob{font-size:12px;font-weight:700;background:#fff3cd;color:#8a6100;border-radius:999px;padding:2px 8px}
+  a.link{color:var(--cloud);cursor:pointer;font-size:13px;text-decoration:underline}
+</style>
+</head>
+<body>
+<header>
+  <h1>Thin Air Buddy — clickable UX mock</h1>
+  <p>No backend. "AI" answers are canned. Tap the signal pill to toggle airplane mode.</p>
+</header>
+
+<div class="flow" id="flow">
+  <span class="step" data-s="setup">① Setup <small>(once, online)</small></span><span class="arrow">→</span>
+  <span class="step" data-s="today">② Today</span><span class="arrow">→</span>
+  <span class="step" data-s="check">③ Check</span><span class="arrow">→</span>
+  <span class="step" data-s="result">④ Result</span><span class="arrow">↺ Today</span>
+</div>
+
+<div class="wrap">
+  <div class="phone">
+    <div class="status">
+      <span id="clock">06:30 · Day 5</span>
+      <span id="obadge"></span>
+      <span class="sig on" id="sig" onclick="toggleSignal()">📶 Signal</span>
+    </div>
+    <div class="screen" id="screen"></div>
+    <div class="notif" id="notif" onclick="openAlarm()"></div>
+    <div class="toast" id="toast" onclick="this.style.display='none'"></div>
+  </div>
+
+  <div class="side">
+    <div class="panel">
+      <h4>Behind the scenes <span class="mut">(what would run)</span></h4>
+      <div class="count">
+        <div><b id="cNano">0</b>Nano calls<br>this check</div>
+        <div><b id="cCloud">0</b>cloud calls<br>total</div>
+        <div><b id="cTaps">0</b>taps<br>this check</div>
+      </div>
+      <div class="log" id="log"></div>
+    </div>
+    <div class="panel">
+      <h4>📡 Receiver page <span class="mut">(agency in Kathmandu)</span></h4>
+      <div class="recv" id="recv"><div class="mut">Nothing yet. Arrives when the phone has signal.</div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ---------- canned data (from shared/demo/ebc-pack.json) ----------
+const ITIN = "Day 1 fly to Lukla, walk to Phakding. Day 2 Namche Bazaar. Day 3 rest in Namche. Day 4 Tengboche. Day 5 Dingboche. Day 6 rest in Dingboche. Day 7 Lobuche. Day 8 Gorak Shep + EBC. Day 9 Kala Patthar, down to Pheriche…";
+const DAYS = [["Lukla",2860],["Phakding",2610],["Namche",3440],["Namche",3440],["Tengboche",3867],["Dingboche",4410],["Dingboche",4410],["Lobuche",4940],["Gorak Shep",5164]];
+const people = [
+  {id:"S",name:"Sofia, 58",note:"BP medicine · prefers Spanish",v:"none",last:null,hist:[]},
+  {id:"T",name:"Tom, 26",note:"wants to skip rest day",v:"none",last:null,hist:[]},
+  {id:"D",name:"Dawa (me), 31",note:"guide",v:"ok",last:"yesterday 19:00",hist:[1]},
+];
+// What the person "says" (simulated voice). Each maps to canned Nano extraction.
+const SAYS = {
+  S:[{t:"Solo cansada, un poco de dolor de cabeza", lang:"es", x:{headache:1,gi:0,fatigue:2,dizziness:0}, hints:[]},
+     {t:"Peor dolor de cabeza, vomité, me siento mareada", lang:"es", x:{headache:2,gi:2,fatigue:2,dizziness:2}, hints:["dizzy"]},
+     {t:"Can I take ibuprofen with my blood-pressure pills?", med:true}],
+  T:[{t:"Feel great, a bit tired from the climb", x:{headache:0,gi:0,fatigue:1,dizziness:0}, hints:[]},
+     {t:"Not great", vague:true, follow:"Do you have a headache right now? How bad, 0–3?", x:{headache:1,gi:1,fatigue:1,dizziness:0}, hints:[]}],
+  D:[{t:"All good, slept fine", x:{headache:0,gi:0,fatigue:0,dizziness:0}, hints:[]},
+     {t:"I can't catch my breath even sitting down", redflag:"HAPE: breathless at rest"}],
+};
+const LBL = {headache:"Headache",gi:"Nausea / vomit",fatigue:"Fatigue",dizziness:"Dizziness"};
+
+// ---------- state ----------
+let S = {screen:"setup", online:true, ready:false, cur:null, x:null, said:null, nano:0, cloud:0, taps:0, outbox:[], tests:{}, res:null, timer:null};
+
+// ---------- rules engine (code, never AI) — mock of shared/rules ----------
+function decide(p, x, tests, redflag){
+  const total = x ? x.headache+x.gi+x.fatigue+x.dizziness : 0;
+  const ams = x && total>=3 && x.headache>=1;
+  const rules = [];
+  let v = "ok";
+  if (redflag){ v="go_down"; rules.push("Red flag in their words → "+redflag+" (WMS). Code keyword scan, no AI."); }
+  if (tests.gait==="wobbly"||tests.gait==="cannot"){ v="go_down"; rules.push("Heel-to-toe walk "+tests.gait+" → ataxia → brain-swelling (HACE) warning sign (WMS)."); }
+  if (ams){
+    const prev = p.hist.length ? p.hist[p.hist.length-1] : 0;
+    if (total>=10){ v="go_down"; rules.push("Lake Louise "+total+"/12 → severe AMS."); }
+    else if (prev>=3 && total>prev){ v="go_down"; rules.push("AMS getting worse despite rest ("+prev+" → "+total+") → descend (WMS)."); }
+    else { if(v==="ok") v="no_higher"; rules.push("Lake Louise "+total+" with headache → AMS ("+(total<=5?"mild":"moderate")+"). Never ascend with symptoms (WMS)."); }
+  }
+  if (v==="ok") rules.push("Lake Louise "+total+"/12, no red flags → OK to continue.");
+  return {v, total, rules};
+}
+
+// ---------- helpers ----------
+const $ = id=>document.getElementById(id);
+function log(kind, msg){ const c={dev:"🟢 Nano (device)",cloud:"🔵 Cloud",code:"⚙️ Code"}[kind]; $("log").insertAdjacentHTML("afterbegin",`<div><b>${c}</b> ${msg}</div>`); }
+function tap(){ S.taps++; $("cTaps").textContent=S.taps; }
+function counters(){ $("cNano").textContent=S.nano; $("cCloud").textContent=S.cloud; $("cTaps").textContent=S.taps;
+  $("obadge").innerHTML = S.outbox.length? `<span class="ob">📤 ${S.outbox.length} waiting</span>`:""; }
+function toast(m){ const t=$("toast"); t.innerHTML=m; t.style.display="block"; clearTimeout(t._h); t._h=setTimeout(()=>t.style.display="none",4000); }
+function pika(v){ return `<img class="pika" src="mascot/giraffe.svg" alt="">`; } // Pika replaced by the chullo giraffe
+function go(s){ S.screen=s; document.querySelectorAll(".step").forEach(e=>e.classList.toggle("on",e.dataset.s===s)); render(); $("screen").scrollTop=0; }
+function toggleSignal(){ S.online=!S.online; const e=$("sig"); e.className="sig "+(S.online?"on":"off"); e.textContent=S.online?"📶 Signal":"✈️ No signal";
+  if (S.online) flush(); render(); }
+function flush(){ if(!S.outbox.length) return;
+  const sorted=[...S.outbox].sort((a,b)=>(b.kind==="evac")-(a.kind==="evac"));
+  sorted.forEach(j=>{ S.cloud += j.kind==="question"?1:0; log("cloud", j.kind==="question"?"Answered queued medicine question (grounded, with sources)":"Synced "+j.kind+" → Firestore");
+    if ($("recv").querySelector(".mut")) $("recv").innerHTML="";
+    $("recv").insertAdjacentHTML("afterbegin", `<div>${j.recv}</div>`); });
+  toast(`📤 Signal found — sent ${S.outbox.length} item(s). Evacuation requests first.`);
+  S.outbox=[]; counters(); }
+
+// ---------- screens ----------
+function render(){
+  counters();
+  const el=$("screen");
+  if (S.screen==="setup") el.innerHTML = setupView();
+  if (S.screen==="today") el.innerHTML = todayView();
+  if (S.screen==="check") el.innerHTML = checkView();
+  if (S.screen==="result") el.innerHTML = resultView();
+}
+
+function setupView(){
+  if (!S.ready) return `
+    <div class="row">${pika()}<div><h2 style="margin:0">Before you go</h2><div class="mut">Do this once, at home, on Wi-Fi.</div></div></div>
+    <div class="card" style="margin-top:12px"><h3>1 · Your itinerary</h3><textarea>${ITIN}</textarea></div>
+    <div class="card"><h3>2 · Who's with you <span class="mut">(stays on this phone)</span></h3>
+      ${people.map(p=>`<div class="mut">• ${p.name} — ${p.note}</div>`).join("")}<a class="link">+ add person</a></div>
+    <div class="card"><h3>3 · Who gets updates</h3><div class="mut">Agency office, Kathmandu (link)</div></div>
+    <button class="btn" onclick="buildPack(this)">Build my Trek Pack</button>
+    <div class="disc">Builds the plan, downloads the offline map + on-device AI. ~1 min on Wi-Fi.</div>`;
+  return `
+    <h2>✅ Trek Pack ready</h2>
+    <div class="card"><h3>Your plan <span class="badge cloud">cloud</span></h3>
+      ${DAYS.map((d,i)=>`<div class="row mut"><span class="grow">Day ${i} · ${d[0]}</span><b>${d[1].toLocaleString()} m</b>${i===5?" ⚠️":""}</div>`).join("")}</div>
+    <div class="warn">⚠️ <b>Day 5 climbs +543 m</b> (Tengboche → Dingboche) above 3,000 m. Rule: ≤500 m/day. Your plan has a rest day on Day 6 — OK, but watch everyone on Day 5.</div>
+    <div class="card"><h3>Downloaded for offline</h3>
+      <div class="mut">🗺️ Map of the trek (OSM, 46 MB) · 🚁 3 helipads · 🏥 2 clinics · 📶 4 signal spots · 🧠 Gemini Nano</div></div>
+    <button class="btn g" onclick="tap();S.online=true;toggleSignal();go('today')">You're ready — go offline ✈️</button>`;
+}
+function buildPack(b){
+  tap(); b.disabled=true; let i=0;
+  const steps=["Reading itinerary…","Finding villages, helipads, clinics, signal spots (Maps grounding)…","Checking the plan against ascent rules…","Downloading offline map + Nano…"];
+  log("cloud","Trek Pack agent round 1/3: read itinerary (sees itinerary only, no names/health)");
+  const t=setInterval(()=>{ b.textContent=steps[i]; i++;
+    if(i===2) log("cloud","Agent round 2/3: Maps + Search grounding for places");
+    if(i===3){ log("cloud","Agent round 3/3: build pack"); log("code","Validated altitudes + plan rules → Day 5 +543 m warning"); }
+    if(i>steps.length){ clearInterval(t); S.cloud+=3; S.ready=true; render(); } },650);
+}
+
+function todayView(){
+  const amber = people.filter(p=>p.v==="no_higher"||p.v==="go_down");
+  const planWarn = amber.length ? `<div class="warn">⚠️ <b>${amber.map(p=>p.name.split(",")[0]).join(", ")} should not go higher tomorrow.</b> Plan says Lobuche +530 m. Consider staying in Dingboche.</div>`
+                                : `<div class="warn">⚠️ Today was +543 m. Check everyone this evening.</div>`;
+  const next = S.timer ? `<div class="card row"><span class="grow">⏰ <b>Next check: ${S.timer.name} in 4 h</b><div class="mut">alarm set, works at night</div></span><button class="btn a" style="width:auto;padding:10px 12px;font-size:13px;margin:0" onclick="fireAlarm()">⏩ skip to alarm</button></div>`:"";
+  return `
+    <div class="card">${miniMap(false)}
+      <div class="row" style="margin-top:6px"><span class="grow"><b>Dingboche 4,410 m</b><div class="mut">Tomorrow: Lobuche 4,940 m (+530 m)</div></span></div></div>
+    ${planWarn}${next}
+    <h3>Check someone — tap a name</h3>
+    ${people.map(p=>`<div class="person" onclick="startCheck('${p.id}')"><span class="dot ${p.v}"></span>
+      <span class="grow"><b>${p.name}</b><div class="mut">${p.last?("Last check "+p.last+(p.hist.length?" · score "+p.hist.at(-1):"")):"Not checked yet"}</div></span>
+      ${p.hist.length>1?(p.hist.at(-1)>p.hist.at(-2)?"↗️":"↘️"):""}<span style="font-size:22px">›</span></div>`).join("")}
+    <div class="disc">Everything here works in airplane mode.</div>`;
+}
+
+function startCheck(id){ tap(); S.taps=1; S.nano=0; S.cur=people.find(p=>p.id===id); S.x=null; S.said=null; S.tests={}; S.listening=false; S.follow=null;
+  log("dev","Model warmed on app open (hides 7.8 s first call)"); go("check"); }
+
+function checkView(){
+  const p=S.cur;
+  if (!S.said) return `
+    <a class="link" onclick="go('today')">‹ Today</a>
+    <h2>${p.name.split(",")[0]}, how do you feel?</h2>
+    <button class="mic ${S.listening?"listen":""}" onclick="tap();S.listening=true;render()">🎙️</button>
+    <div class="mut" style="text-align:center">${S.listening?"Listening… (on-device speech) — pick what they say:":"Tap and let them talk. Any language."}</div>
+    ${S.listening? SAYS[p.id].map((s,i)=>`<button class="say" onclick="said(${i})">🗣️ “${s.t}”</button>`).join("") : ""}
+    <div style="text-align:center;margin-top:10px"><a class="link" onclick="tapForm()">No voice? Use the 4-question tap form</a></div>`;
+  const s=S.said, x=S.x;
+  if (S.follow) return `
+    <div class="quote">“${s.t}”</div>
+    <div class="card"><span class="badge dev">on device</span> <b>${s.follow}</b>
+      <div class="tri" style="margin-top:8px">${[0,1,2,3].map(n=>`<button class="btn ghost" onclick="answerFollow(${n})">${n}</button>`).join("").slice(0)}</div></div>`;
+  const needTests = (decide(p,x,{}).total>=3) || (s.hints||[]).length;
+  return `
+    <div class="quote">“${s.t}”</div>
+    <div class="card"><h3>What I heard <span class="badge ${s.form?"code":"dev"}">${s.form?"tap form":"on device"}</span></h3>
+      <div class="sym">${Object.keys(LBL).map(k=>`<div class="chip" onclick="bump('${k}')"><span>${LBL[k]}</span><b>${x[k]}</b></div>`).join("")}</div>
+      <div class="mut" style="margin-top:6px">Wrong? Tap a symptom to change it (0–3).</div></div>
+    ${needTests? `<div class="card"><h3>Quick test: heel-to-toe walk</h3>
+        <div class="mut">Ask them to walk 10 steps heel-to-toe on a straight line. How did it go?</div>
+        <div class="tri" style="margin-top:6px">
+          <button class="btn g" onclick="gait('steady')">Steady</button>
+          <button class="btn a" onclick="gait('wobbly')">Wobbly</button>
+          <button class="btn r" onclick="gait('cannot')">Can't</button></div>
+        <div style="margin-top:6px"><a class="link" onclick="toast('Breath count: 30 s timer, tap per breath ×2 → breaths/min. (mocked)')">+ breath count</a> · <a class="link" onclick="toast('Type SpO₂ from a pulse oximeter — trend only. (mocked)')">+ SpO₂</a></div></div>`
+      : `<button class="btn" onclick="finish()">See result</button>`}`;
+}
+function said(i){
+  tap(); const s=SAYS[S.cur.id][i]; S.said=s; S.listening=false;
+  if (s.med){ log("code","Medicine question detected (drug name + 'with') → NOT answered on device");
+    S.outbox.push({kind:"question",recv:`💊 Question queued from Sofia's phone → answered by cloud with sources`});
+    if(S.online) flush(); counters();
+    S.said=null; render(); toast("💊 Ask a doctor first. I'll look this up properly when there's signal."); return; }
+  log("code","Red-flag keyword scan on their words");
+  if (s.redflag){ log("code","RED FLAG matched → skip AI, straight to Go Down (0 Nano calls)"); S.x={headache:0,gi:0,fatigue:0,dizziness:0}; finish(s.redflag); return; }
+  S.nano++; log("dev","① extract symptoms → JSON (ONLY_ON_DEVICE, ~1 s)");
+  if (s.vague){ S.nano++; log("dev","② answer unclear → ask one follow-up question"); S.follow=s.follow; S.x={...s.x}; render(); return; }
+  S.x={...s.x}; log("code","Validate + Lake Louise score = "+decide(S.cur,S.x,{}).total); render();
+}
+function answerFollow(n){ tap(); S.follow=null; S.x.headache=n; log("code","Follow-up answer → headache = "+n); render(); }
+function tapForm(){ tap(); S.said={t:"(tap form — no AI)",form:true,hints:[]}; S.x={headache:0,gi:0,fatigue:0,dizziness:0}; log("code","No Nano → tap form, same score, never a silent cloud call"); render(); }
+function bump(k){ tap(); S.x[k]=(S.x[k]+1)%4; log("code","Corrected "+LBL[k]+" → "+S.x[k]); render(); }
+function gait(g){ tap(); S.tests.gait=g; log("code","Heel-to-toe walk: "+g); finish(); }
+
+function finish(redflag){
+  if (!redflag) tap();
+  const p=S.cur, r=decide(p,S.x,S.tests,redflag);
+  S.res=r; S.res.redflag=redflag;
+  log("code","Verdict "+r.v+" ← "+r.rules.length+" rule(s)");
+  if (S.nano<3){ S.nano++; log("dev",(S.nano)+" explain result in plain words ("+(S.said.lang==="es"?"Spanish":"English")+")"); }
+  p.v=r.v; p.hist.push(r.total); p.last="today "+($("clock").textContent.split(" ")[0]);
+  const code=p.id+"-"+String(p.hist.length).padStart(2,"0");
+  if (r.v==="go_down"){
+    S.outbox.push({kind:"evac",recv:`🔴 <b>EVAC REQUEST</b> ${code} · LLS ${r.total} · ${(redflag||"ataxia/worsening AMS")} · 27.8920,86.8310 · ${$("clock").textContent}`});
+  } else S.outbox.push({kind:"check",recv:`${r.v==="ok"?"🟢":"🟠"} ${code} · LLS ${r.total} · ${r.v==="ok"?"OK":"Don't go higher"}`});
+  if (r.v==="no_higher") S.timer={name:p.name.split(",")[0],id:p.id};
+  else if (S.timer && S.timer.id===p.id) S.timer=null;
+  if (S.online) flush();
+  go("result");
+}
+
+function resultView(){
+  const r=S.res, p=S.cur, n=p.name.split(",")[0], es=S.said&&S.said.lang==="es";
+  const big={ok:"OK to continue",no_higher:"Don't go higher",go_down:"Go down now"}[r.v];
+  const sub={ok:"Keep drinking. Check again this evening.",
+             no_higher:"Rest here, drink, no alcohol. I'll remind you to re-check in 4 h — even at night.",
+             go_down:"Don't wait for morning. Don't let "+n+" go alone."}[r.v];
+  const expl = {ok:"You're doing fine. Mild tiredness is normal after today's climb.",
+    no_higher: es?"Tienes un mal de altura leve. Descansa aquí hoy y no subas mañana.":"Mild altitude sickness. Stay here, don't climb tomorrow.",
+    go_down: es?"Tus síntomas empeoran. Baja ahora a Pheriche con alguien.":"Symptoms are dangerous. Go down now with someone."}[r.v];
+  return `
+    <div class="verdict ${r.v}"><div class="row" style="justify-content:center">${pika(r.v)}</div><div class="big">${big}</div><div>${sub}</div></div>
+    ${r.v==="go_down"? `<div class="card"><h3>Way down (your own trail, reversed)</h3>${miniMap(true)}
+       <div class="mut" style="margin-top:6px">⬇️ Back the way you came to <b>Pheriche 4,371 m</b> → then Tengboche 3,867 m (−543 m)<br>🏥 Pheriche HRA clinic · 🚁 Pheriche helipad · 📶 signal: Pangboche (last worked yesterday 14:10)</div></div>
+       <div class="card"><h3>Evacuation message ${S.online?"✅ sent":"· queued, sends automatically with signal"}</h3>
+       <div class="sms">TAB EVAC ${p.id}-${String(p.hist.length).padStart(2,"0")} LLS${r.total} ${r.redflag?"HAPE":"ATAXIA+AMS↑"} 27.8920,86.8310 ${$("clock").textContent.split(" ")[0]}</div></div>`:""}
+    <div class="card"><h3>Why <span class="badge code">fixed rules, not AI</span></h3>${r.rules.map(x=>`<div class="rule">${x}</div>`).join("")}</div>
+    <div class="card"><h3>In plain words <span class="badge dev">on device</span></h3>${expl} <a class="link" onclick="toast('🔊 Reading aloud (on-device text-to-speech)')">🔊 read aloud</a></div>
+    <button class="btn" onclick="tap();go('today')">Done — back to Today</button>
+    <div class="disc">Decision support from published guidelines (Lake Louise 2018, WMS 2024). A doctor or guide decides.</div>`;
+}
+
+function miniMap(down){
+  // schematic trail (not a real map) — real app uses MapLibre + PMTiles offline
+  const pts=[[20,150,"Tengboche 3,867"],[90,120,"Pangboche 3,985"],[160,95,"Pheriche 4,371"],[250,60,"Dingboche 4,410"],[310,25,"Lobuche 4,940"]];
+  const path=pts.map(p=>p[0]+","+p[1]).join(" ");
+  return `<svg viewBox="0 0 340 175" style="width:100%;background:#e8efe6;border-radius:12px">
+    <polyline points="${path}" fill="none" stroke="${down?"#d62828":"#64748b"}" stroke-width="${down?5:3}" stroke-dasharray="${down?"":"6 5"}"/>
+    ${pts.map((p,i)=>`<circle cx="${p[0]}" cy="${p[1]}" r="5" fill="#14213d"/><text x="${p[0]+7}" y="${p[1]-7}" font-size="10">${p[2]}</text>`).join("")}
+    <text x="152" y="122" font-size="16">🚁</text><text x="176" y="122" font-size="16">🏥</text><text x="82" y="146" font-size="16">📶</text>
+    <circle cx="250" cy="60" r="9" fill="#2b6cb0" opacity=".35"/><circle cx="250" cy="60" r="5" fill="#2b6cb0"/>
+    ${down?`<text x="185" y="68" font-size="18" fill="#d62828">⬅</text>`:""}
+  </svg>`;
+}
+
+function fireAlarm(){ tap(); $("clock").textContent="02:10 · Day 5 night"; const n=$("notif");
+  n.innerHTML=`⏰ <b>Re-check ${S.timer.name} now</b><div class="mut">She was amber at 18:30. Tap to check.</div>`; n.style.display="block"; }
+function openAlarm(){ $("notif").style.display="none"; startCheck(S.timer.id); S.listening=true; render(); }
+
+go("setup");
+log("code","Mock loaded. Suggested path: Setup → Sofia (Spanish) → skip to alarm → Sofia worse → Wobbly → toggle signal");
+</script>
+</body>
+</html>

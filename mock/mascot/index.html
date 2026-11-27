@@ -1,0 +1,10 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Thin Air Buddy — mascot</title>
+<style>body{margin:16px;font:14px system-ui;background:#f4f6f8}h1{font-size:18px}.g{display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+.c img.big{width:100%;border-radius:14px;display:block}.row{display:flex;gap:8px;align-items:center;margin-top:6px}.mut{color:#64748b;font-size:12px}</style></head><body>
+<h1>Thin Air Buddy — the chullo giraffe</h1><div style="display:flex;gap:16px;align-items:flex-end;margin-bottom:24px"><img src="giraffe.svg" width="320" style="border-radius:24px"><img src="giraffe.svg" width="64" style="border-radius:14px"><img src="giraffe.svg" width="32" style="border-radius:8px"></div>
+<h1>Earlier candidates <span class="mut">(animated SVG · A Lookout · B Beanie · C Snowcap peaks; big, 32 px, 16 px)</span></h1>
+<div class="g" id="g"></div>
+<script>
+const D={A1:"Lookout — classic sunny giraffe, watches the group",A2:"Lookout — honey + cocoa, eyes up at the summit",B1:"Beanie — red wool hat, the night-check friend",B2:"Beanie — teal hat with pom-pom",C1:"Snowcap — slate mountain peaks on the neck, slate horn caps",C2:"Snowcap — teal giraffe, snowy peaks and snow-white horn caps"};
+g.innerHTML=Object.entries(D).map(([k,t])=>`<div class="c"><img class="big" src="giraffe-${k}.svg"><div class="row"><b>${k}</b><img src="giraffe-${k}.svg" width="32"><img src="giraffe-${k}.svg" width="16"></div><div class="mut">${t}</div></div>`).join("");
+</script></body></html>

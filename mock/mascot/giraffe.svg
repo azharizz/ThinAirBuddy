@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="1536" height="1536"><style>
+.head{animation:bob 4.8s ease-in-out infinite;transform-box:view-box;transform-origin:250px 340px}
+.eye{animation:blink 4.8s infinite;transform-box:fill-box;transform-origin:center}
+.earL{animation:earL 4.8s ease-in-out infinite;transform-box:fill-box;transform-origin:100% 50%}
+.earR{animation:earR 4.8s ease-in-out infinite 1.3s;transform-box:fill-box;transform-origin:0% 50%}
+.horn{animation:horn 4.8s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 100%}
+.pom{animation:pom 4.8s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 100%}
+.braidL{animation:swingL 4.8s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 0%}
+.braidR{animation:swingR 4.8s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 0%}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-7px) rotate(-1.6deg)}}
+@keyframes blink{0%,44%,50%,100%{transform:scaleY(1)}47%{transform:scaleY(.08)}}
+@keyframes earL{0%,70%,100%{transform:rotate(0)}76%{transform:rotate(14deg)}82%{transform:rotate(-4deg)}88%{transform:rotate(0)}}
+@keyframes earR{0%,70%,100%{transform:rotate(0)}76%{transform:rotate(-14deg)}82%{transform:rotate(4deg)}88%{transform:rotate(0)}}
+@keyframes horn{0%,100%{transform:rotate(0)}50%{transform:rotate(-4deg)}}
+@keyframes pom{0%,100%{transform:translateY(0) scale(1)}45%{transform:translateY(-9px) scale(1.04,.96)}55%{transform:translateY(2px) scale(.95,1.06)}}
+@keyframes swingL{0%,100%{transform:rotate(5deg)}50%{transform:rotate(-6deg)}}
+@keyframes swingR{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(7deg)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style><defs>
+ <radialGradient id="hd" cx="42%" cy="35%" r="75%"><stop offset="0" stop-color="#f7cc5d"/><stop offset="1" stop-color="#f6c445"/></radialGradient>
+ <linearGradient id="nk" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f6c445"/><stop offset="1" stop-color="#f5be32"/></linearGradient>
+ <radialGradient id="ht" cx="40%" cy="25%" r="80%"><stop offset="0" stop-color="#d75448"/><stop offset="1" stop-color="#d23c2f"/></radialGradient>
+ <clipPath id="domeclip"><path d="M132,218 C134,66 390,66 392,218 Q262,248 132,218 Z"/></clipPath>
+</defs>
+<rect width="512" height="512" fill="#a7c5d8"/>
+<g transform="translate(-14,-6) scale(1.0)">
+<ellipse cx="80" cy="600" rx="250" ry="170" fill="url(#nk)"/>
+<path d="M150,620 C150,480 185,410 240,330" fill="none" stroke="url(#nk)" stroke-width="150" stroke-linecap="round"/>
+<ellipse cx="170" cy="470" rx="34" ry="28" fill="#8a5426"/><ellipse cx="208" cy="400" rx="22" ry="19" fill="#8a5426"/><ellipse cx="70" cy="500" rx="34" ry="24" fill="#8a5426"/><ellipse cx="200" cy="530" rx="24" ry="20" fill="#8a5426"/>
+<g class="head">
+ <g class="braidL"><path d="M144,310 L144,420" stroke="#a92a22" stroke-width="16" stroke-linecap="round"/><path d="M144,316 L144,416" stroke="#d23c2f" stroke-width="16" stroke-dasharray="12 10" stroke-linecap="round"/><path d="M129,424 Q144,408 159,424 L155,462 Q144,470 133,462 Z" fill="#d23c2f"/><rect x="131" y="418" width="26" height="10" rx="5" fill="#ffcf4a"/></g><g class="braidR"><path d="M380,310 L380,420" stroke="#a92a22" stroke-width="16" stroke-linecap="round"/><path d="M380,316 L380,416" stroke="#d23c2f" stroke-width="16" stroke-dasharray="12 10" stroke-linecap="round"/><path d="M365,424 Q380,408 395,424 L391,462 Q380,470 369,462 Z" fill="#d23c2f"/><rect x="367" y="418" width="26" height="10" rx="5" fill="#ffcf4a"/></g>
+ <g class="earL"><ellipse cx="114" cy="232" rx="56" ry="26" fill="#f6c445" transform="rotate(-18 114 232)"/></g>
+ <g class="earR"><ellipse cx="410" cy="232" rx="56" ry="26" fill="#f6c445" transform="rotate(18 410 232)"/></g>
+ <ellipse cx="262" cy="262" rx="128" ry="120" fill="url(#hd)"/>
+ <ellipse cx="262" cy="330" rx="98" ry="64" fill="#f9d884"/>
+ <path d="M130,212 C124,272 134,308 144,310 C158,302 162,276 162,232 Z" fill="#d23c2f" stroke="#d23c2f" stroke-width="10" stroke-linejoin="round"/><path d="M128,250 C130,272 138,292 138,292" fill="none" stroke="#ffcf4a" stroke-width="9" stroke-linecap="round"/><path d="M394,212 C400,272 390,308 380,310 C366,302 362,276 362,232 Z" fill="#d23c2f" stroke="#d23c2f" stroke-width="10" stroke-linejoin="round"/><path d="M396,250 C394,272 386,292 386,292" fill="none" stroke="#ffcf4a" stroke-width="9" stroke-linecap="round"/>
+ <path d="M132,218 C134,66 390,66 392,218 Q262,248 132,218 Z" fill="url(#ht)"/>
+ <g clip-path="url(#domeclip)">
+  <rect x="122" y="138" width="280" height="9" fill="#ffcf4a"/>
+  <rect x="122" y="148" width="280" height="38" fill="#27375a"/>
+  <polyline points="122,156 142,176 162,156 182,176 202,156 222,176 242,156 262,176 282,156 302,176 322,156 342,176 362,156 382,176 402,156" fill="none" stroke="#ffcf4a" stroke-width="8" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="122" y="187" width="280" height="9" fill="#ffcf4a"/>
+  <circle cx="142" cy="112" r="5" fill="#ffcf4a"/><circle cx="172" cy="112" r="5" fill="#ffcf4a"/><circle cx="202" cy="112" r="5" fill="#ffcf4a"/><circle cx="232" cy="112" r="5" fill="#ffcf4a"/><circle cx="262" cy="112" r="5" fill="#ffcf4a"/><circle cx="292" cy="112" r="5" fill="#ffcf4a"/><circle cx="322" cy="112" r="5" fill="#ffcf4a"/><circle cx="352" cy="112" r="5" fill="#ffcf4a"/><circle cx="382" cy="112" r="5" fill="#ffcf4a"/>
+ </g>
+ <path d="M130,214 Q262,248 394,214" fill="none" stroke="#a92a22" stroke-width="22" stroke-linecap="round"/>
+ <g class="horn"><rect x="170" y="66" width="30" height="60" rx="15" fill="#f6c445"/><circle cx="185" cy="66" r="26" fill="#8a5426"/></g>
+ <g class="horn" style="animation-delay:.15s"><rect x="324" y="66" width="30" height="60" rx="15" fill="#f6c445"/><circle cx="339" cy="66" r="26" fill="#8a5426"/></g>
+ <g class="pom"><circle cx="262" cy="86" r="30" fill="#d23c2f"/><circle cx="253" cy="77" r="11" fill="#d95b51"/></g>
+ <ellipse class="eye" cx="212" cy="264" rx="16" ry="21" fill="#8a5426"/><ellipse class="eye" cx="312" cy="264" rx="16" ry="21" fill="#8a5426"/>
+ <path d="M242,338 Q262,356 282,338" fill="none" stroke="#8a5426" stroke-width="10" stroke-linecap="round"/>
+</g></g></svg>

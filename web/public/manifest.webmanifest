@@ -1,0 +1,9 @@
+{
+  "name": "Altitude Trek Guard",
+  "short_name": "Trek Guard",
+  "start_url": "/#/today",
+  "display": "standalone",
+  "background_color": "#F4F1EA",
+  "theme_color": "#13212E",
+  "icons": [{ "src": "/pika.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

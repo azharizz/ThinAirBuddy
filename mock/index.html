@@ -1,0 +1,1006 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thin Air Buddy — clickable mock (phone + web)</title>
+<!-- UX mock only. No backend, no AI, no Firebase. "AI" output is canned; rules/oxygen/plan checks are real JS. Safe to delete. -->
+<style>
+  /* ===== Design system: colours from the chullo giraffe ===== */
+  :root{
+    --ink:#1d2742;--mut:#66708a;--line:#e5eaf1;--card:#fff;--bg:#eef4f8;
+    --sun:#f6c445;--sun2:#fff5d6;--chest:#8a5426;--hat:#d23c2f;--navy:#27375a;--gold:#ffcf4a;--sky:#a7c5d8;--sky2:#e6f0f6;
+    --g:#1f9d61;--g2:#e2f5ea;--a:#e8900c;--a2:#fff1dc;--r:#d23c2f;--r2:#fde8e5;
+    --dev:#1f9d61;--cloud:#2f6fd6;--cloud2:#e5eefc;--code:#5b6478;--code2:#eceef3;
+    --sh:0 1px 2px #1d274210,0 6px 18px #1d274212;--sh2:0 2px 4px #1d274214,0 18px 40px #1d27422a;
+    --f:ui-rounded,"SF Pro Rounded","Nunito","Quicksand",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:14px/1.45 var(--f);color:var(--ink);min-height:100vh;
+    background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 220' preserveAspectRatio='none'%3E%3Cpath d='M0 220V150l160-90 120 60 170-110 150 100 110-50 190 120 160-90 140 70 140-60v220z' fill='%23d7e6ef'/%3E%3Cpath d='M0 220v-40l220-70 160 60 210-90 180 90 220-60 200 70 250-50v90z' fill='%23c9dbe6'/%3E%3C/svg%3E") bottom/100% 200px no-repeat fixed,linear-gradient(180deg,#e6f0f7 0%,#f3f1ea 100%) fixed}
+  button{font-family:inherit}
+  .ic{display:inline-block;vertical-align:-3px;flex:none}
+  /* ===== page header ===== */
+  header{display:flex;align-items:center;gap:12px;max-width:1180px;margin:0 auto;padding:10px 20px 4px}
+  header .logo{width:44px;height:44px;border-radius:16px;box-shadow:var(--sh)}
+  header h1{margin:0;font-size:20px;letter-spacing:-.01em}
+  header .tag{color:var(--mut);font-size:13px}
+  header .legend2{margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;align-items:center;font-size:11px;color:var(--mut)}
+  .ribbon{height:7px;max-width:1180px;margin:2px auto 8px;border-radius:999px;opacity:.95;
+    background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='8'%3E%3Crect width='24' height='8' fill='%2327375a'/%3E%3Cpolyline points='0,6 6,2 12,6 18,2 24,6' fill='none' stroke='%23ffcf4a' stroke-width='1.6'/%3E%3C/svg%3E") repeat-x,var(--navy);
+    box-shadow:0 -3px 0 var(--hat) inset}
+  /* ===== story stepper ===== */
+  .story{max-width:1180px;margin:0 auto;padding:0 20px;display:flex;align-items:flex-start;gap:0}
+  .story .st{flex:1;position:relative;display:flex;flex-direction:column;align-items:center;gap:2px;background:none;border:0;cursor:pointer;padding:2px 2px 4px;color:var(--mut);font-size:11.5px;font-weight:700;line-height:1.2;text-align:center}
+  .story .st:before{content:"";position:absolute;top:15px;left:-50%;right:50%;height:3px;background:#d6dee8;z-index:0}
+  .story .st:first-child:before{display:none}
+  .story .st.done:before,.story .st.on:before{background:var(--g)}
+  .story .num{position:relative;z-index:1;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#fff;border:2px solid #d6dee8;color:var(--ink);font-size:14px;transition:transform .2s}
+  .story .st:hover .num{transform:scale(1.08)}
+  .story .st.done .num{background:var(--g);border-color:var(--g);color:#fff}
+  .story .st.on .num{background:var(--navy);border-color:var(--navy);color:#fff;box-shadow:0 0 0 5px #27375a26}
+  .story .st.on{color:var(--ink)}
+  .story .dv{font-size:9.5px;font-weight:700;color:#8a93a8;letter-spacing:.02em}
+  .story .alt{display:flex;flex-direction:column;gap:5px;margin-left:12px;padding-top:2px}
+  .pillbtn{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:5px 11px;font-weight:700;font-size:12px;cursor:pointer;color:var(--ink);white-space:nowrap;box-shadow:var(--sh)}
+  .pillbtn:hover{border-color:var(--ink)}
+  /* ===== mascot hint ===== */
+  .hint{max-width:1180px;margin:6px auto 2px;padding:0 20px;display:flex;align-items:center;gap:10px}
+  .hint img{width:40px;height:40px;border-radius:14px;box-shadow:var(--sh);flex:none}
+  .hint .bub{position:relative;background:#fff;border-radius:16px;padding:7px 13px;font-size:13px;box-shadow:var(--sh);flex:1}
+  .hint .bub:before{content:"";position:absolute;left:-7px;top:16px;border:7px solid transparent;border-right-color:#fff;border-left:0}
+  .hint .where{display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:800;background:var(--cloud2);color:var(--cloud);border-radius:999px;padding:2px 9px;margin-left:6px;white-space:nowrap}
+  /* ===== stage ===== */
+  .stage{display:flex;gap:28px;justify-content:center;align-items:flex-start;padding:6px 14px 40px;flex-wrap:wrap}
+  .lbl{display:flex;align-items:center;gap:6px;font-weight:800;font-size:11px;color:var(--mut);margin:0 0 6px 8px;text-transform:uppercase;letter-spacing:.06em}
+  /* ===== phone shell ===== */
+  .phone{width:372px;height:724px;background:#f6f8fb;border:11px solid #101624;border-radius:44px;overflow:hidden;display:flex;flex-direction:column;position:relative;box-shadow:var(--sh2)}
+  .status{display:flex;justify-content:space-between;align-items:center;padding:8px 16px 4px;font-size:11.5px;font-weight:700;background:#fff}
+  .pill{cursor:pointer;display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-weight:800;font-size:11px;transition:background .3s}
+  .pill.off{background:var(--r2);color:var(--r)} .pill.on{background:var(--g2);color:var(--g)}
+  .outb{display:inline-flex;align-items:center;gap:4px;color:#9a6200;background:var(--a2);border-radius:999px;padding:2px 8px;font-size:11px}
+  .appbar{display:flex;align-items:center;gap:10px;padding:6px 14px 10px;background:#fff;border-bottom:1px solid var(--line)}
+  .appbar img{width:34px;height:34px;border-radius:11px}
+  .appbar .t{font-weight:800;font-size:17px;line-height:1.1} .appbar .s{font-size:11.5px;color:var(--mut)}
+  .appbar .r{margin-left:auto}
+  .screen{flex:1;overflow-y:auto;padding:12px 12px 44px;scrollbar-width:thin}
+  /* bottom nav with the big Check button */
+  .bnav{display:grid;grid-template-columns:repeat(5,1fr);align-items:end;background:#fff;border-top:1px solid var(--line);padding:6px 6px 12px;position:relative}
+  .bnav button{border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10.5px;font-weight:800;color:#97a0b3;cursor:pointer;padding:4px 0}
+  .bnav button.on{color:var(--navy)} .bnav button.on .ic{stroke:var(--navy)}
+  .bnav button:disabled{opacity:.35;cursor:default}
+  .bnav .fab{margin-top:-30px}
+  .bnav .fab span.c{width:58px;height:58px;border-radius:20px;display:grid;place-items:center;background:linear-gradient(160deg,#e14d3f,#b52a20);box-shadow:0 8px 18px #d23c2f55;color:#fff;transition:transform .15s}
+  .bnav .fab:active span.c{transform:scale(.94)} .bnav .fab{color:var(--hat)}
+  .bnav .down.live{color:var(--r)} .bnav .down.live .ic{animation:nudge 1.2s ease-in-out infinite}
+  @keyframes nudge{50%{transform:translateY(3px)}}
+  /* ===== cards & primitives ===== */
+  .card{background:var(--card);border-radius:18px;padding:12px;margin-bottom:10px;box-shadow:var(--sh)}
+  .card.flat{box-shadow:none;border:1.5px solid var(--line)}
+  .hd{display:flex;align-items:center;gap:9px;margin-bottom:8px}
+  .hd .tt{font-weight:800;font-size:14px} .hd .ss{font-size:11.5px;color:var(--mut)} .hd .r{margin-left:auto}
+  .tile{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;flex:none}
+  .tile.sm{width:28px;height:28px;border-radius:9px}
+  .t-check{background:var(--r2);color:var(--hat)} .t-plan{background:var(--sun2);color:#a46b00} .t-pair{background:var(--cloud2);color:var(--cloud)}
+  .t-oxy{background:#e4f4f3;color:#1d8a84} .t-night{background:#e9e8fb;color:#5149c4} .t-wx{background:#e3f1fb;color:#2b7bbf} .t-sig{background:var(--g2);color:var(--g)}
+  .t-down{background:var(--r);color:#fff} .t-log{background:#f3e9fb;color:#8a3fc0} .t-gps{background:#eaf0f5;color:#3d5a73} .t-code{background:var(--code2);color:var(--code)} .t-cloud{background:var(--cloud2);color:var(--cloud)} .t-dev{background:var(--g2);color:var(--g)}
+  .t-done{background:var(--g);color:#fff} .t-mute{background:#eef1f5;color:#9aa3b5}
+  h2{font-size:20px;margin:2px 0 8px;letter-spacing:-.01em} h3{font-size:11px;margin:0 0 6px;color:var(--mut);text-transform:uppercase;letter-spacing:.07em;font-weight:800}
+  .btn{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;padding:14px;border:0;border-radius:15px;font-size:16px;font-weight:800;cursor:pointer;background:var(--navy);color:#fff;margin-top:8px;box-shadow:0 4px 12px #27375a33;transition:transform .12s,filter .15s}
+  .btn:hover{filter:brightness(1.07)} .btn:active{transform:scale(.97)}
+  .btn.sm{display:inline-flex;width:auto;padding:8px 13px;font-size:13px;margin:4px 4px 0 0;border-radius:12px;box-shadow:none}
+  .btn.ghost{background:#fff;color:var(--ink);border:1.5px solid var(--line);box-shadow:none}
+  .btn.g{background:var(--g)} .btn.a{background:var(--a)} .btn.r{background:var(--r)} .btn.c{background:var(--cloud)} .btn.g,.btn.a,.btn.r,.btn.c{color:#fff}
+  .btn.r{box-shadow:0 6px 16px #d23c2f44}
+  .btn:disabled{opacity:.5;cursor:default}
+  .row{display:flex;gap:8px;align-items:center} .grow{flex:1;min-width:0} .mut{color:var(--mut);font-size:12px} .r{color:var(--r)} .a{color:#b86e00} .gr{color:var(--g)}
+  .badge{display:inline-flex;align-items:center;gap:3px;font-size:10px;font-weight:800;padding:2px 7px 2px 6px;border-radius:999px;vertical-align:middle;letter-spacing:.01em;white-space:nowrap}
+  .badge:before{content:"";width:9px;height:9px;background:currentColor;-webkit-mask:var(--m) center/contain no-repeat;mask:var(--m) center/contain no-repeat}
+  .badge.dev{background:var(--g2);color:var(--g);--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='5' y='2' width='14' height='20' rx='3'/%3E%3C/svg%3E")}
+  .badge.cloud{background:var(--cloud2);color:var(--cloud);--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M18 10h-1.3A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z'/%3E%3C/svg%3E")}
+  .badge.code{background:var(--code2);color:var(--code);--m:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8 5 1 12l7 7 2-2-5-5 5-5zm8 0-2 2 5 5-5 5 2 2 7-7z'/%3E%3C/svg%3E")}
+  .chipx{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:800;padding:4px 9px;border-radius:999px;background:#ffffffd9;color:var(--ink)}
+  .chipx.a{background:var(--a2);color:#9a5a00} .chipx.r{background:var(--r2);color:var(--r)} .chipx.g{background:var(--g2);color:var(--g)}
+  /* avatars */
+  .av{border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;flex:none;position:relative}
+  .av:after{content:"";position:absolute;inset:-4px;border-radius:50%;border:3px solid transparent}
+  .av.ok:after{border-color:var(--g)} .av.no_higher:after{border-color:var(--a)} .av.go_down:after{border-color:var(--r)} .av.none:after{border-color:#cfd6e1}
+  .dot{width:12px;height:12px;border-radius:50%;flex:none;display:inline-block}
+  .dot.ok{background:var(--g)} .dot.no_higher{background:var(--a)} .dot.go_down{background:var(--r)} .dot.none{background:#cbd5e1}
+  /* status boxes */
+  .warn{background:var(--a2);border-radius:14px;padding:9px 11px;font-size:13px;margin-bottom:10px;color:#6e4300}
+  .bad{background:var(--r2);border-radius:14px;padding:10px 12px;font-size:13px;margin-bottom:10px;color:#7a1d16}
+  .info{background:var(--cloud2);border-radius:14px;padding:9px 11px;font-size:13px;margin-bottom:10px;color:#1f3f78}
+  .disc{font-size:10.5px;color:var(--mut);text-align:center;margin-top:8px}
+  a.link{color:var(--cloud);cursor:pointer;font-size:12px;font-weight:700;text-decoration:none} a.link:hover{text-decoration:underline}
+  select{font:inherit;font-weight:700;padding:6px 10px;border-radius:10px;border:1.5px solid var(--line);background:#fff}
+  /* hero (Today) */
+  .hero{position:relative;border-radius:22px;padding:14px 14px 12px;color:#fff;overflow:hidden;margin-bottom:12px;box-shadow:var(--sh);
+    background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 340 120' preserveAspectRatio='none'%3E%3Cpath d='M0 120V78l58-40 34 22 52-52 48 46 30-20 54 44 32-18 32 22v38z' fill='%23ffffff1f'/%3E%3Cpath d='M118 30l26-22 22 21-11-4-11 9-12-8z' fill='%23ffffff55'/%3E%3C/svg%3E") bottom/100% 70% no-repeat,linear-gradient(150deg,#3b5b86,#27375a)}
+  .hero .k{font-size:11.5px;font-weight:800;opacity:.8;text-transform:uppercase;letter-spacing:.06em}
+  .hero .place{font-size:16px;font-weight:800;margin-top:2px}
+  .hero .alt{font-size:42px;font-weight:900;letter-spacing:-.02em;line-height:1;margin-top:4px}
+  .hero .alt .u{font-size:18px;font-weight:800;opacity:.75;margin-left:4px}
+  .hero .nights{flex:none;margin-top:-2px}
+  .mleg{display:flex;flex-wrap:wrap;gap:5px 10px;font-size:10.5px;color:var(--mut);margin-top:7px} .mleg span{display:inline-flex;align-items:center;gap:5px}
+  .mleg i{width:14px;height:4px;border-radius:2px;display:inline-block} .mleg i.dash{background:repeating-linear-gradient(90deg,#8a97ab 0 4px,transparent 4px 7px)}
+  .mleg i.sg{width:9px;height:9px;border-radius:50%;background:#1f9d61} .mleg i.ad{width:9px;height:9px;border-radius:3px;background:#d23c2f}
+  .cleg{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:10.5px;color:var(--mut);margin-top:4px} .cleg span{display:inline-flex;align-items:center;gap:4px} .cleg i{width:9px;height:9px;border-radius:50%}
+  .flow{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;align-items:center;gap:2px;margin-top:2px}
+  .nd{display:flex;flex-direction:column;align-items:center;text-align:center;gap:3px;font-size:11.5px;line-height:1.15} .nd small{color:var(--mut);font-size:10.5px}
+  .lnk{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:9.5px;color:#9aa3b5;min-width:46px} .lnk span{width:40px;height:3px;border-radius:2px;background:repeating-linear-gradient(90deg,#c7cfdb 0 5px,transparent 5px 9px)}
+  .lnk.ok{color:var(--g)} .lnk.ok span{background:var(--g)}
+  .mem{display:flex;align-items:center;gap:10px;background:#fff;border-radius:16px;padding:10px;margin-bottom:8px;box-shadow:var(--sh)}
+  .dv2{display:inline-flex;align-items:center;gap:3px;font-size:10px;font-weight:800;border-radius:999px;padding:2px 7px;background:#eef1f5;color:#5b6478;white-space:nowrap}
+  .dv2.ok{background:var(--g2);color:var(--g)} .dv2.no{background:var(--a2);color:#9a5a00} .dv2.me{background:#e8ecf6;color:var(--navy)}
+  .mini{background:#f6f8fb;border-radius:18px;padding:12px;margin-bottom:6px}
+  .prof{margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)}
+  .hero .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+  .nextbtn{display:flex;align-items:center;gap:8px;width:100%;margin-top:12px;border:0;border-radius:14px;padding:11px 12px;background:#fff;color:var(--navy);font-weight:900;font-size:15px;cursor:pointer;box-shadow:0 6px 16px #0003;transition:transform .12s}
+  .nextbtn:active{transform:scale(.97)} .nextbtn .ic{margin-left:auto}
+  .nextbtn .k2{font-size:10px;font-weight:900;letter-spacing:.06em;text-transform:uppercase;background:var(--hat);color:#fff;border-radius:999px;padding:2px 7px}
+  .nextbtn.done{background:#ffffff26;color:#fff;box-shadow:none;cursor:default;font-size:13.5px}
+  .prog{display:flex;gap:6px;margin:0 0 12px} .prog div{flex:1;font-size:10.5px;font-weight:800;color:#9aa3b5;text-transform:uppercase;letter-spacing:.05em}
+  .prog div:before{content:"";display:block;height:5px;border-radius:3px;background:#e2e7ee;margin-bottom:4px} .prog .on{color:var(--navy)} .prog .on:before{background:var(--navy)} .prog .dn:before{background:var(--g)}
+  .nextrow{display:flex;align-items:center;gap:9px;background:#fff;border-radius:16px;padding:10px 12px;margin-bottom:10px;box-shadow:var(--sh);font-size:13px}
+  .wait{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:800;color:#5b6478;background:#eef1f5;border-radius:999px;padding:3px 8px}
+  .hero .chips .chipx{background:#ffffff26;color:#fff} .hero .chips .chipx.a{background:#ffcf4a;color:#4a3200}
+  /* timeline */
+  .tl .st{position:relative;padding:0 0 12px 46px;min-height:44px}
+  .tl .st:before{content:"";position:absolute;left:16px;top:36px;bottom:2px;width:2px;background:#dfe5ee;border-radius:2px}
+  .tl .st:last-child:before{display:none}
+  .tl .st>.tile{position:absolute;left:0;top:0}
+  .tl .tt{font-weight:800;font-size:14.5px;padding-top:1px} .tl .done .tt{color:var(--mut)} .tl .skip{opacity:.45}
+  .tl .done:before{background:var(--g)}
+  .tl .now{background:#fff;border-radius:18px;padding:10px 10px 12px 56px;margin:0 0 12px -10px;box-shadow:0 0 0 2px var(--cloud),var(--sh)}
+  .tl .now>.tile{left:10px;top:10px;animation:pulse 2s ease-out infinite}
+  .tl .now:before{display:none}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 #2f6fd666}100%{box-shadow:0 0 0 12px #2f6fd600}}
+  .nowtag{font-size:10px;background:var(--cloud);color:#fff;border-radius:999px;padding:2px 7px;vertical-align:2px;letter-spacing:.04em}
+  .person{display:flex;align-items:center;gap:11px;padding:10px;border-radius:16px;background:#f6f8fb;margin-top:7px;cursor:pointer;transition:background .15s,transform .12s}
+  .person:hover{background:#eef2f8} .person:active{transform:scale(.98)}
+  .spark{display:inline-flex;gap:2px;align-items:flex-end;height:14px;vertical-align:-2px;margin-left:4px} .spark i{width:5px;border-radius:2px}
+  /* check */
+  .who{display:flex;align-items:center;gap:12px;margin:2px 0 12px}
+  .who .n{font-size:20px;font-weight:900}
+  .say-mascot{display:flex;gap:9px;align-items:flex-start;margin-bottom:10px}
+  .say-mascot img{width:40px;height:40px;border-radius:12px;flex:none}
+  .bubble{background:#fff;border-radius:4px 18px 18px 18px;padding:10px 12px;box-shadow:var(--sh);font-size:14px}
+  .bubble .en{font-size:12px;color:var(--mut);margin-top:3px}
+  .mic{width:128px;height:128px;border-radius:50%;border:0;background:radial-gradient(circle at 35% 30%,#3e5a8c,#1b2742);color:#fff;display:grid;place-items:center;margin:14px auto 6px;cursor:pointer;box-shadow:0 12px 28px #1b274255;transition:transform .15s}
+  .mic:active{transform:scale(.95)} .mic.listen{animation:ring 1.4s ease-out infinite}
+  @keyframes ring{0%{box-shadow:0 0 0 0 #d23c2f66,0 12px 28px #1b274255}100%{box-shadow:0 0 0 26px #d23c2f00,0 12px 28px #1b274255}}
+  .say{display:block;width:100%;text-align:left;padding:10px 12px;border:0;border-radius:18px 18px 18px 4px;background:#fff;margin-bottom:7px;cursor:pointer;font-size:13.5px;box-shadow:var(--sh);transition:transform .12s,box-shadow .15s;font-family:inherit;color:var(--ink)}
+  .say:hover{box-shadow:0 0 0 2px var(--cloud),var(--sh)} .say:active{transform:scale(.98)}
+  .quote{background:var(--navy);color:#fff;border-radius:18px 18px 4px 18px;padding:10px 13px;margin:0 0 10px 30px;font-size:14px}
+  .quote .mut{color:#c8d3ea}
+  .sym{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+  .chip{padding:9px 10px;border-radius:14px;background:#f6f8fb;cursor:pointer;font-size:12.5px;display:flex;flex-direction:column;gap:4px;font-weight:700;transition:background .15s}
+  .chip:hover{background:#eef2f8}
+  .chip .top{display:flex;align-items:center;gap:6px} .chip .em{display:grid;place-items:center;width:28px;height:28px;border-radius:9px;background:#fff;color:var(--navy)}
+  .lv{display:flex;gap:3px} .lv i{flex:1;height:6px;border-radius:3px;background:#dfe5ee} .lv i.on{background:var(--navy)}
+  .lv.l2 i.on,.lv.l3 i.on{background:var(--a)} .lv.l3 i.on{background:var(--r)}
+  .delta{font-size:10px;font-weight:800;border-radius:999px;padding:1px 6px;white-space:nowrap}
+  .delta.up{background:var(--r2);color:var(--r)} .delta.dn{background:var(--g2);color:var(--g)}
+  .tri{display:grid;grid-template-columns:1fr 1fr 1fr;gap:7px} .tri .btn{padding:12px 4px;font-size:14px;flex-direction:column;gap:2px}
+  /* verdict */
+  .verdict{border-radius:24px;padding:16px 14px 18px;color:#fff;text-align:center;margin-bottom:12px;position:relative;overflow:hidden}
+  .verdict:after{content:"";position:absolute;inset:auto -20% -40% -20%;height:70%;background:radial-gradient(ellipse at center,#ffffff22,transparent 70%)}
+  .verdict.ok{background:linear-gradient(160deg,#2bb673,#1b8a54)} .verdict.no_higher{background:linear-gradient(160deg,#f3a83a,#d97e05)} .verdict.go_down{background:linear-gradient(160deg,#e5503f,#b8271d)}
+  .verdict .big{font-size:28px;font-weight:900;letter-spacing:-.01em;margin-top:4px}
+  .mascot{width:84px;height:84px;border-radius:24px;display:block;margin:0 auto 4px;box-shadow:0 0 0 4px #ffffff55,0 8px 20px #0003}
+  .m-no_higher{animation:sway 2.4s ease-in-out infinite} .m-go_down{animation:alert .5s ease-in-out 4}
+  @keyframes sway{50%{transform:rotate(-5deg)}} @keyframes alert{25%{transform:translateX(-5px) rotate(-5deg)}75%{transform:translateX(5px) rotate(5deg)}}
+  .rule{font-size:12.5px;border-left:4px solid var(--navy);padding:6px 9px;margin:5px 0;background:#f6f8fb;border-radius:0 10px 10px 0}
+  .hist{display:flex;gap:6px;align-items:flex-end;height:74px;margin:6px 0 2px} .hist div{flex:1;text-align:center;font-size:10px;color:var(--mut);line-height:1.2} .hist i{display:block;border-radius:7px 7px 3px 3px;margin:2px auto 3px;width:72%}
+  /* going down */
+  .dhero{border-radius:22px;padding:14px;color:#fff;margin-bottom:10px;background:linear-gradient(160deg,#e5503f,#a8231a);box-shadow:var(--sh)}
+  .dhero .alts{display:flex;align-items:baseline;gap:8px;font-weight:900}
+  .dhero .alts b{font-size:32px} .dhero .alts span{opacity:.85;font-size:14px}
+  .bar{height:14px;background:#ffffff40;border-radius:999px;overflow:hidden;margin:9px 0 6px} .bar i{display:block;height:100%;background:#fff;border-radius:999px;transition:width .4s}
+  .card .bar{background:#e8edf3} .card .bar i{background:var(--g)}
+  .cyl{display:flex;align-items:center;gap:8px;font-size:12px;margin:5px 0}
+  .cyl .tank{flex:1;height:12px;border-radius:6px;background:#e8edf3;overflow:hidden} .cyl .tank i{display:block;height:100%;background:linear-gradient(90deg,#2aa39b,#45c4bb);border-radius:6px}
+  .big2{font-size:23px;font-weight:900;letter-spacing:-.01em;white-space:nowrap}
+  .sms{font:11px ui-monospace,monospace;background:#101624;color:#9fe8b0;padding:9px;border-radius:12px;word-break:break-all}
+  .ev{font-size:12.5px;padding:6px 0;border-bottom:1px dashed #e5eaf1;display:flex;gap:8px} .ev b{color:var(--navy)}
+  .ladder div{font-size:12.5px;padding:4px 0;display:flex;gap:7px;align-items:flex-start}
+  /* overlays */
+  .overlay{position:absolute;inset:0;background:#101624a0;display:none;align-items:flex-end;justify-content:center;z-index:9;backdrop-filter:blur(2px)}
+  .overlay .box{background:#fff;border-radius:26px 26px 0 0;padding:16px 16px 20px;width:100%;max-height:92%;overflow:auto;animation:sheet .3s cubic-bezier(.2,.8,.2,1)}
+  @keyframes sheet{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+  .notif{position:absolute;left:10px;right:10px;top:40px;background:#fff;border-radius:20px;padding:12px;box-shadow:0 16px 40px #10162455;display:none;z-index:8;animation:drop .35s cubic-bezier(.2,1.2,.4,1)}
+  @keyframes drop{from{transform:translateY(-30px);opacity:0}to{transform:none;opacity:1}}
+  .toast{position:absolute;left:12px;right:12px;bottom:92px;background:var(--navy);color:#fff;padding:11px 13px;border-radius:16px;font-size:13px;display:none;z-index:10;cursor:pointer;box-shadow:var(--sh2);animation:drop .3s}
+  .flash{animation:fl 2.4s forwards}
+  @keyframes fl{0%,60%{box-shadow:0 0 0 6px #2f6fd6aa,var(--sh2)}100%{box-shadow:var(--sh2)}}
+  .legend{font-size:11px;color:var(--mut);margin-top:5px}
+  /* plan editor */
+  .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:#eef1f6;border-radius:14px;padding:4px;margin-bottom:8px}
+  .seg button{border:0;background:none;border-radius:11px;padding:7px 4px;font-weight:800;font-size:11.5px;color:var(--mut);cursor:pointer;line-height:1.2}
+  .seg button .e{display:block;margin-bottom:2px}
+  .seg button.on{background:#fff;color:var(--ink);box-shadow:var(--sh)}
+  .chips button{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:5px 11px;margin:0 4px 5px 0;cursor:pointer;font-size:12px;font-weight:800;color:var(--ink)}
+  .chips button.on{background:var(--navy);border-color:var(--navy);color:#fff}
+  .pe{width:100%;border-collapse:collapse;font-size:13px}
+  .pe td{padding:3px 2px;border-bottom:1px solid #f0f3f7;vertical-align:middle}
+  .pe input{width:100%;border:1.5px solid var(--line);border-radius:9px;padding:6px 7px;font:inherit;font-weight:700;background:#fbfcfe}
+  .pe input:focus{outline:none;border-color:var(--cloud);background:#fff}
+  .pe input.alt{width:64px;text-align:right} .pe input.need{border-color:var(--r);background:#fff5f4}
+  .pe .x{border:0;background:none;cursor:pointer;color:var(--mut);font-size:12px;font-weight:800;padding:2px}
+  .pe td:last-child{white-space:nowrap} .pe td.wtxt{white-space:normal}
+  .wtxt{font-size:11.5px}
+  .phone .pe{table-layout:fixed} .phone .pe td:nth-child(3){width:56px} .phone .pe td:nth-child(4){width:42px} .phone .pe td:nth-child(5){width:60px}
+  .phone .pe .x{font-size:11px;padding:2px 1px} .phone .pe input.alt{width:52px} .phone .pe td:first-child{width:22px;font-size:11px;font-weight:800;color:var(--mut)}
+  .phone .pe .badge{font-size:9px;padding:1px 5px} .phone .pe .badge:before{display:none}
+  textarea{width:100%;height:64px;border:1.5px solid var(--line);border-radius:12px;padding:8px;font:13px var(--f);resize:vertical;background:#fbfcfe}
+  /* ===== laptop / web ===== */
+  .laptop{width:min(780px,calc(100vw - 40px))}
+  .screenL{background:#fff;border:11px solid #101624;border-bottom-width:15px;border-radius:18px 18px 6px 6px;height:520px;display:flex;flex-direction:column;overflow:hidden;box-shadow:var(--sh2)}
+  .base{height:15px;background:linear-gradient(#d9dee6,#b9c0cb);border-radius:0 0 16px 16px;margin:0 -34px;box-shadow:0 10px 20px #1d274222}
+  .chrome{display:flex;align-items:center;gap:8px;background:#eef1f5;padding:7px 10px;font-size:12px}
+  .chrome .dots{color:#c3c9d3;letter-spacing:2px}
+  .url{flex:1;background:#fff;border-radius:999px;padding:4px 12px;color:var(--mut);display:flex;align-items:center;gap:6px}
+  .wnav{display:flex;align-items:center;gap:10px;padding:9px 16px;border-bottom:1px solid var(--line);background:#fff}
+  .wnav img{width:30px;height:30px;border-radius:9px} .wnav .bn{font-weight:900;font-size:14px;margin-right:8px}
+  .wtabs{display:flex;gap:4px;background:#eef1f6;border-radius:12px;padding:3px}
+  .wtabs button{border:0;background:none;border-radius:9px;padding:6px 12px;font-weight:800;font-size:12.5px;cursor:pointer;color:var(--mut);display:inline-flex;align-items:center;gap:5px}
+  .wtabs button.on{background:#fff;color:var(--ink);box-shadow:var(--sh)}
+  .wnav .r{margin-left:auto;display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mut)}
+  .wscreen{flex:1;overflow:auto;padding:16px 18px;background:#f6f8fb}
+  .grid2{display:grid;grid-template-columns:1.25fr 1fr;gap:12px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .banner{display:flex;align-items:center;gap:12px;border-radius:18px;padding:12px 14px;margin-bottom:12px;color:#fff;box-shadow:var(--sh)}
+  .banner .ti{font-weight:900;font-size:16px} .banner .su{font-size:12.5px;opacity:.9}
+  .banner.ok{background:linear-gradient(150deg,#2bb673,#1b8a54)} .banner.evac{background:linear-gradient(150deg,#e5503f,#b8271d)} .banner.over{background:linear-gradient(150deg,#7a2b26,#4b1714)} .banner.quiet{background:linear-gradient(150deg,#3b5b86,#27375a)}
+  .banner .tile{background:#ffffff30;color:#fff;width:42px;height:42px;border-radius:13px}
+  .pcard{background:#fff;border-radius:16px;padding:11px;box-shadow:var(--sh);display:flex;gap:10px;align-items:center}
+  .pcard .sc{font-size:22px;font-weight:900;margin-left:auto;text-align:right;line-height:1} .pcard .sc small{display:block;font-size:10px;color:var(--mut);font-weight:700}
+  .qr{display:inline-block;background:#fff;padding:7px;border-radius:12px;box-shadow:var(--sh);flex:none}
+  /* behind the scenes */
+  .panel{background:#ffffffe6;border-radius:20px;padding:12px 14px;margin-top:18px;box-shadow:var(--sh);backdrop-filter:blur(6px)}
+  .panel h4{margin:0 0 8px;font-size:13px;display:flex;align-items:center;gap:7px}
+  .count{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:8px}
+  .count>div{display:flex;align-items:center;gap:8px;background:#f6f8fb;border-radius:14px;padding:8px 10px;font-size:11px;color:var(--mut);line-height:1.2}
+  .count b{display:block;font-size:20px;color:var(--ink);font-weight:900}
+  .log{font:11px ui-monospace,SFMono-Regular,monospace;max-height:112px;overflow-y:auto}
+  .log div{padding:3px 0;border-bottom:1px solid #f0f3f7}
+  .lg{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;vertical-align:1px}
+  .rec{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--hat);vertical-align:0;animation:blinkrec 1s steps(2) infinite} .rec.g{background:var(--g);animation:none}
+  @keyframes blinkrec{50%{opacity:.25}}
+  .lstep{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:7px;background:#eef1f5;color:#8a93a8;flex:none} .lstep.ok{background:var(--g);color:#fff} .lstep.no{background:var(--r2);color:var(--r)} .lstep.go{background:var(--cloud2);color:var(--cloud)}
+  .chrome .dots{display:flex;gap:5px} .chrome .dots i{width:9px;height:9px;border-radius:50%;background:#d2d7df} .chrome .dots i:first-child{background:#f08a80} .chrome .dots i:nth-child(2){background:#f4c86a} .chrome .dots i:nth-child(3){background:#8fd19e}
+  @media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <img src="mascot/giraffe.svg" class="logo" alt="">
+  <div><h1>Thin Air Buddy</h1><div class="tag">Altitude sickness checks, even with no signal. <b>One trip, two devices.</b></div></div>
+  <div class="legend2"><span class="badge dev">on-device AI</span><span class="badge cloud">cloud AI</span><span class="badge code">fixed code</span><span>mock · AI text canned, rules &amp; maths real</span></div>
+</header>
+<div class="ribbon"></div>
+<div class="story" id="story"></div>
+<div class="hint" id="hint"></div>
+
+<div class="stage">
+  <div>
+    <div class="lbl"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="5" y="2" width="14" height="20" rx="3"/></svg> Guide's phone · Dawa, on the trail</div>
+    <div class="phone" id="phoneBox">
+      <div class="status"><span id="clock"></span><span id="obadge"></span><span class="pill on" id="sig" onclick="toggleSignal()" title="tap to toggle signal"></span></div>
+      <div class="appbar" id="appbar"></div>
+      <div class="screen" id="pscreen"></div>
+      <nav class="bnav" id="ptabs"></nav>
+      <div class="notif" id="notif"></div>
+      <div class="overlay" id="overlay" onclick="if(event.target===this)overlay('')"><div class="box" id="obox"></div></div>
+      <div class="toast" id="toast" onclick="this.style.display='none'"></div>
+    </div>
+  </div>
+  <div class="laptop">
+    <div class="lbl"><svg class="ic" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M1 20h22"/></svg> Website · Sofia's daughter at home, or the agency office</div>
+    <div class="screenL" id="webBox">
+      <div class="chrome"><span class="dots"><i></i><i></i><i></i></span><span class="url" id="url">thinairbuddy.web.app</span></div>
+      <div class="wnav"><img src="mascot/giraffe.svg" alt=""><span class="bn">Thin Air Buddy</span><div class="wtabs" id="wtabs"></div><div class="r" id="wright"></div></div>
+      <div class="wscreen" id="wscreen"></div>
+    </div>
+    <div class="base"></div>
+    <div class="panel" id="behind">
+    <h4><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg> Behind the scenes <span class="mut" style="font-weight:600">— what would really run, and where</span></h4>
+    <div class="count">
+      <div><span class="tile sm t-dev"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="5" y="2" width="14" height="20" rx="3"/></svg></span><span><b id="cNano">0</b>on-device AI</span></div>
+      <div><span class="tile sm t-cloud"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 10h-1.3A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg></span><span><b id="cCloud">0</b>cloud AI · with signal</span></div>
+      <div><span class="tile sm t-code"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg></span><span><b id="cCode">0</b>fixed-code decisions</span></div>
+      <div><span class="tile sm t-plan"><svg class="ic" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M11 11l9 3-4 2-2 4z"/></svg></span><span><b id="cTaps">0</b>taps · last check</span></div>
+    </div>
+    <div class="log" id="log"></div>
+  </div>
+  </div>
+</div>
+
+
+<script>
+// ================= data (synthetic) =================
+const GAZ = {kathmandu:1400,lukla:2860,phakding:2610,namche:3440,tengboche:3867,deboche:3820,pangboche:3985,pheriche:4371,dingboche:4410,lobuche:4940,"gorak shep":5164,thame:3800};
+const ROUTES = {
+  "EBC classic":[["Phakding",2610],["Namche",3440],["Namche (rest)",3440],["Tengboche",3867],["Dingboche",4410],["Dingboche (rest)",4410],["Lobuche",4940],["Gorak Shep",5164],["Pheriche",4371],["Namche",3440],["Lukla",2860]],
+  "Kilimanjaro Machame":[["Machame Camp",2835],["Shira Camp",3850],["Barranco Camp",3976],["Karanga Camp",4035],["Barafu Camp",4673],["Mweka Camp",3068]],
+  "Annapurna Circuit":[["Chame",2670],["Pisang",3200],["Manang",3540],["Manang (rest)",3540],["Yak Kharka",4018],["Thorong Phedi",4450],["Muktinath",3800]],
+  "Manali → Leh (road)":[["Jispa",3200],["Sarchu",4290],["Leh",3500],["Leh (rest)",3500],["Pangong Lake",4250],["Leh",3500]],
+  "Jade Dragon cable car":[["Lijiang",2400],["Glacier park (visit, ~2 h)",4506,1],["Lijiang",2400]], // 3rd value 1 = day visit, not a sleeping altitude
+};
+// A/B/C = how people get up and how long they stay. Same rules; C has no sleeping-altitude rule.
+const KINDS = {A:["hike","On foot · days",["EBC classic","Kilimanjaro Machame","Annapurna Circuit"]],B:["car","By road / rail · days",["Manali → Leh (road)"]],C:["cable","Day trip up & down",["Jade Dragon cable car"]]};
+const TRIP = {"EBC classic":["A",1400],"Kilimanjaro Machame":["A",1300],"Annapurna Circuit":["A",1400],"Manali → Leh (road)":["B",2050],"Jade Dragon cable car":["C",1890]}; // kind, start altitude (Kathmandu, Moshi, Manali, Kunming), approximate
+// weather: forecast night lows, fetched when online (Open-Meteo, elevation-corrected), cached for offline. Synthetic values.
+const WX = {Tengboche:-6,Dingboche:-9,Pheriche:-8,Lobuche:-14,"Gorak Shep":-16,Namche:-3};
+const START_ALT = 1400; // Kathmandu
+// GPS track. Already walked: Namche → Tengboche. Today: Tengboche → Dingboche. sig = measured bars (0–3); ≥2 means data works.
+const PAST = [{n:"Namche",alt:3440,sig:3,x:14,y:178,t:-1500},{n:"Kyangjuma",alt:3550,sig:2,x:30,y:168,t:-1440},{n:"Phunki Tenga",alt:3250,sig:0,x:40,y:186,t:-1380},{n:"Tengboche",alt:3867,sig:1,x:58,y:156,t:-1300}];
+const WALK = [{n:"Deboche",alt:3820,sig:0,x:92,y:146},{n:"Pangboche",alt:3985,sig:2,x:135,y:124},{n:"Somare",alt:4010,sig:0,x:178,y:106},{n:"Orsho",alt:4190,sig:0,x:220,y:90},{n:"Dingboche",alt:4410,sig:1,x:272,y:62}];
+const SEG_MIN = 50; // minutes per walked segment uphill (from timestamps in the real app)
+const LBL = {headache:"Headache",gi:"Nausea / vomit",fatigue:"Fatigue",dizziness:"Dizziness"};
+const SAYS = {
+  S:[{t:"Solo cansada, un poco de dolor de cabeza",en:"Just tired, a bit of a headache",lang:"es",x:{headache:1,gi:0,fatigue:2,dizziness:0},hints:[]},
+     {t:"Peor dolor de cabeza, vomité, me siento mareada",en:"Worse headache, I vomited, I feel dizzy",lang:"es",x:{headache:2,gi:2,fatigue:2,dizziness:2},hints:["dizzy"]},
+     {t:"Can I take ibuprofen with my blood-pressure pills?",med:true}],
+  T:[{t:"Feel great, a bit tired from the climb",x:{headache:0,gi:0,fatigue:1,dizziness:0},hints:[]},
+     {t:"Not great",vague:true,follow:"Do you have a headache right now? How bad, 0–3?",x:{headache:1,gi:1,fatigue:1,dizziness:0},hints:[]}],
+  D:[{t:"All good, slept fine",x:{headache:0,gi:0,fatigue:0,dizziness:0},hints:[]},
+     {t:"I can't catch my breath even sitting down",redflag:"lung-fluid (HAPE) sign: breathless at rest"}],
+};
+const NIGHT = 22*60+30; // the night re-check (4 h after the 18:30 check)
+const NOTES = [
+  {t:"Gave her oxygen, two litres, just now",ev:{type:"oxygen",d:"Oxygen started, 2 L/min (as stated)"},o2:true},
+  {t:"She vomited again but she's walking with help",ev:{type:"symptom",d:"Vomited again; walking with support"}},
+  {t:"Gave her the dexamethasone the doctor prescribed",ev:{type:"medicine",d:"Dexamethasone given (prescribed). Dose: not stated"}},
+];
+
+// ================= state =================
+const S = {
+  step:0, now:-2000, online:true, phone:"today", web:"plan", viewer:"daughter",
+  plan:[], planSrc:null, planText:"", fillText:"Dingboche tomorrow, rest there, then Thukla camp and Lobuche, then Gorak Shep", route:null,
+  track:[...PAST], walked:false, sleepAlt:3867, lastSync:-360, lastPos:"Tengboche",
+  people:[{id:"S",name:"Sofia",age:58,note:"BP medicine · Spanish",v:"ok",hist:[1,1],last:"07:10",log:[{t:-330,alt:3867,total:1,x:{headache:0,gi:0,fatigue:1,dizziness:0}},{t:430,alt:3867,total:1,x:{headache:0,gi:0,fatigue:1,dizziness:0}}]},
+          {id:"T",name:"Tom",age:26,note:"own phone (companion)",v:"ok",hist:[0],last:"07:10",self:null,log:[{t:430,alt:3867,total:0,x:{headache:0,gi:0,fatigue:0,dizziness:0}}]},
+          {id:"D",name:"Dawa (me)",age:31,note:"guide",v:"ok",hist:[0],last:"07:10",log:[{t:430,alt:3867,total:0,x:{headache:0,gi:0,fatigue:0,dizziness:0}}]}],
+  followers:[], tomPaired:false, cur:null, x:null, said:null, tests:{}, res:null, listening:false, follow:null,
+  nano:0, nanoT:0, cloud:0, code:0, taps:0, outbox:[], synced:[], timer:null, suggest:null, rechecked:false,
+  oxy:{cyl:[{L:4,bar:300},{L:4,bar:300}], inUse:null, flow:2, since:null, reads:[], realFlow:2.6 /* sim only: true use incl. mask leak */},
+  wxAt:-1500, // forecast last saved at Namche (Nov 25)
+  down:null, events:[], handover:null, report:null, sentEvac:false,
+};
+
+// ================= rules engine (code, never AI) =================
+function planWarnings(days){
+  const w=[]; let streak=0, lastAlt=planStart();
+  days.forEach((d,i)=>{
+    const prev=lastAlt, gain=(d.alt||0)-prev, next=days[i+1], restAfter=next && next.alt && next.alt<=d.alt;
+    if (!d.alt){ w[i]={lvl:"r",msg:"altitude missing — type it"}; return; }
+    if (d.visit){ w[i]={lvl:"i",msg:`Day visit to ${d.alt.toLocaleString()} m, not a night there. Too short for altitude sickness to build (2–12 h, CDC); the risk is the thin air itself. Go up only if everyone feels OK · check at the top · anyone unwell → next car down · heart/lung illness or pregnancy: ask a doctor first`}; return; }
+    if (d.alt>3000 && gain>1500) w[i] = {lvl:"a",msg:`+${gain.toLocaleString()} m in one go (by vehicle) — can't be split. Rest 48 h, don't go higher; sleep lower first if you can (CDC, Ladakh rule)`};
+    else if (d.alt>3000 && gain>500) w[i] = restAfter ? {lvl:"a",msg:`+${gain} m above 3,000 m (rule ≤500 m) · rest day after (ok)`} : {lvl:"r",msg:`+${gain} m above 3,000 m (rule ≤500 m) · no rest day after`};
+    streak = (d.alt>3000 && gain>0) ? streak+1 : 0;
+    if (streak>=4 && !w[i]) w[i]={lvl:"a",msg:"4th climbing day in a row above 3,000 m — add a rest day"};
+    lastAlt=d.alt;
+  });
+  return w;
+}
+function planStart(){ // a plan made on the trail starts from last night's sleeping altitude (GPS), not Kathmandu
+  if(S.route&&S.route!=="EBC classic") return TRIP[S.route][1];
+  return S.now<-1800 ? START_ALT : (S.walked&&S.now>18*60 ? S.sleepAlt : 3867); }
+function decide(p,x,tests,redflag){
+  const total=x?x.headache+x.gi+x.fatigue+x.dizziness:0, ams=x&&total>=3&&x.headache>=1, rules=[]; let v="ok";
+  if (redflag){ v="go_down"; rules.push("Red flag in their words → "+redflag+" (WMS). Keyword scan in code, no AI."); }
+  if (tests.gait==="wobbly"||tests.gait==="cannot"){ v="go_down"; rules.push("Heel-to-toe walk "+tests.gait+" → loss of balance (ataxia) → brain-swelling (HACE) warning sign (WMS/UIAA)."); }
+  if (ams){ const prev=p.hist.length?p.hist[p.hist.length-1]:0;
+    if (total>=10){ v="go_down"; rules.push("Lake Louise "+total+"/12 → severe altitude sickness (AMS)."); }
+    else if (prev>=3&&total>prev){ v="go_down"; rules.push("Altitude sickness getting worse despite rest ("+prev+" → "+total+") → descend (WMS)."); }
+    else { if(v==="ok") v="no_higher"; rules.push("Lake Louise "+total+" with headache → altitude sickness (AMS, "+(total<=5?"mild":"moderate")+"). Never ascend with symptoms (WMS)."); } }
+  if (v==="ok") rules.push("Lake Louise "+total+"/12, no red flags → OK to continue. Not 'safe to go higher'.");
+  S.code++; return {v,total,rules};
+}
+function trackFacts(){
+  const nights=[{d:"Nov 25",a:3440},{d:"Nov 26",a:3867}]; if (S.walked) nights.push({d:"Nov 27",a:S.sleepAlt});
+  const pts=S.track, cur=pts[pts.length-1], upToTeng=S.walked?WALK.length*SEG_MIN:0;
+  const sig=[...pts].reverse().find(p=>p.sig>=2&&p!==cur);
+  const idx=sig?pts.indexOf(sig):0, upToSig=(pts.length-1-idx)*SEG_MIN;
+  return {nights, cur, gainToday:S.walked?S.sleepAlt-3867:0, lastWellAlt:3867, lastWellName:"Tengboche",
+          upMin:upToTeng, estDownMin:Math.round(upToTeng*0.6), sig, sigDownMin:Math.round(upToSig*0.6)};
+}
+// §6.13 oxygen. usable = (bar − 20 reserve) × L × 0.9 ; minutes = usable ÷ flow.
+// Flow comes from THIS person's own gauge readings when there are ≥2 (temperature-corrected), else from the set flow.
+const to15=(bar,T)=>bar*288/(273+T); // gauge reads low in the cold (gas law); compare readings at 15 °C
+function oxyRate(){ const o=S.oxy, r=o.reads.filter(x=>x.cyl===o.inUse); if(r.length<2) return null;
+  const a=r[0], b=r.at(-1); return {Lmin:(a.b15-b.b15)*o.cyl[o.inUse].L/(b.t-a.t), n:r.length}; }
+function oxyCalc(){
+  const o=S.oxy, reserve=20, set=Number(o.flow)||0; if(!set) return null;
+  const m=o.inUse!==null?oxyRate():null, flow=m?m.Lmin:set, r=o.reads.filter(x=>x.cyl===o.inUse), last=r.at(-1);
+  const per=o.cyl.map((c,i)=>{ let bar=c.bar; if(i===o.inUse&&last) bar=Math.max(0,last.b15-flow*(S.now-last.t)/c.L);
+    return {bar:Math.round(bar), min:Math.max(0,(bar-reserve)*c.L*0.9/flow)}; });
+  const total=per.reduce((s,p)=>s+p.min,0); S.code++; return {per,total,flow,set,measured:m};
+}
+// ---- check history: code writes the opening question from the last check (0 AI calls), cloud reviews the whole trip
+const SEV={en:["","mild","moderate","bad"],es:["","leve","moderado","fuerte"]};
+function opener(p){ const l=p.log.at(-1), t=hhmm(l.t), h=l.x.headache, es=p.id==="S";
+  if(es) return h?`A las ${t} tenías dolor de cabeza ${SEV.es[h]}. ¿Está mejor, igual o peor? ¿Náuseas, cansancio, mareo?`:`A las ${t} estabas ${l.total?"un poco cansada":"bien"}, sin dolor de cabeza. ¿Cómo te sientes ahora? ¿Te duele la cabeza?`;
+  return h?`At ${t} you had a ${SEV.en[h]} headache. Better, same or worse? Any nausea, tiredness, dizziness?`:`At ${t} you felt ${l.total?"a bit tired":"fine"}, no headache. How do you feel now? Any headache?`; }
+function openerEn(p){ const es=p.id; return es==="S"?opener({...p,id:"x"}):""; }
+const eveScore=p=>(p.log.find(l=>l.t>=18*60&&l.t<NIGHT)||{total:3}).total;
+function histChart(p){ const L=p.log; return `<div class="hist">${L.map(l=>{ const c=l.total>=10?"var(--r)":l.total>=3?"var(--a)":"var(--g)";
+   return `<div><b style="color:var(--ink);font-size:13px">${l.total}</b><i style="height:${6+l.total*4.5}px;background:${c}"></i>${hhmm(l.t)}<br>${(l.alt/1000).toFixed(2)} km</div>`; }).join("")}</div>`; }
+function review(p,lang){ const L=p.log; if(L.length<3) return "";
+  const sc=L.map(l=>l.total).join(" → ");
+  return lang==="es"?`Los síntomas de Sofía empezaron la primera noche por encima de 4.000 m, tras la mayor subida del viaje (+543 m). Puntuación: ${sc}. Empeoró sin subir más: por eso la regla dijo bajar.`
+    :`${p.name}'s symptoms began on the first night above 4,000 m, right after the biggest climb of the trip (+543 m). Score: ${sc}. It rose while staying at the same altitude — that is why the rule said go down. Pattern for the next trip: she needs slower days above 3,500 m.`; }
+function wx(place){ const k=Object.keys(WX).find(k=>new RegExp(k,"i").test(place||"")); return k===undefined?null:WX[k]; }
+const ago=t=>{ const m=S.now-t; return m>=1440?Math.round(m/1440)+" day"+(m>=2880?"s":"")+" ago":hm(m)+" ago"; };
+function wxLine(place){ const t=wx(place); if(t===null) return ""; return `${ic("thermo",12)} Tonight <b>${t} °C</b> <span class="mut">(forecast saved ${ago(S.wxAt)}${S.online?", updated":""})</span>`; }
+function coldTips(t){ return t===null||t>-5?[]:["Keep phones and the oximeter inside a sleeping bag: phones can switch off below 0 °C (Apple)","Keep sick people warm: cold raises lung pressure, a HAPE risk (WMS)"]; }
+const hm=m=>{m=Math.max(0,Math.round(m)); return (m>=60?Math.floor(m/60)+" h ":"")+(m%60)+" min";};
+const clock=t=>{ if(t<-1800) return "Before the trek"; const d=t<0?26:(t>=1440?28:27), m=((t%1440)+1440)%1440; return `Nov ${d} · ${String(Math.floor(m/60)).padStart(2,"0")}:${String(m%60).padStart(2,"0")}`; };
+
+// ================= helpers =================
+const $=id=>document.getElementById(id);
+function log(kind,msg){ const c={dev:["Nano · device","#1f9d61"],cloud:["Cloud","#2f6fd6"],code:["Code","#5b6478"],gps:["GPS · offline","#3d5a73"],net:["Weather API","#2b7bbf"],qr:["QR · offline","#8a3fc0"]}[kind]; $("log").insertAdjacentHTML("afterbegin",`<div><b style="color:${c[1]}"><i class="lg" style="background:${c[1]}"></i>${c[0]}</b> ${msg}</div>`); }
+function toast(m){ const t=$("toast"); t.innerHTML=m; t.style.display="block"; clearTimeout(t._h); t._h=setTimeout(()=>t.style.display="none",4500); }
+function tap(){ S.taps++; }
+const hhmm=t=>clock(t).split("· ")[1];
+function flash(which){ [["phone","phoneBox"],["web","webBox"]].forEach(([k,id])=>{ const el=$(id); el.classList.remove("flash"); if(which===k||which==="both"){ void el.offsetWidth; el.classList.add("flash"); } }); }
+function qr(seed,size=110){ let h=0; for(const ch of seed) h=(h*31+ch.charCodeAt(0))>>>0; const n=21, c=size/n; let s="";
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){ const f=(x<7&&y<7)||(x>13&&y<7)||(x<7&&y>13), lx=x%14%7, ly=y%14%7; const on=f?(lx===0||lx===6||ly===0||ly===6||(lx>=2&&lx<=4&&ly>=2&&ly<=4)):((h=(h*1103515245+12345)>>>0)>>16)&1; if(on) s+=`<rect x="${x*c}" y="${y*c}" width="${c}" height="${c}"/>`; }
+  return `<span class="qr"><svg width="${size}" height="${size}">${s}</svg></span>`; }
+function overlay(html){ if(html) $("toast").style.display="none"; $("obox").innerHTML=html; $("overlay").style.display=html?"flex":"none"; }
+function notif(html){ const n=$("notif"); n.innerHTML=html; n.style.display=html?"block":"none"; }
+
+// ================= UI kit: icons, tiles, avatars =================
+const ICONS={
+ home:'<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+ map:'<polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/>',
+ link:'<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+ check:'<path d="M22 12h-4l-3 9L9 3l-3 9H2"/>',
+ mic:'<rect x="9" y="2" width="6" height="12" rx="3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/>',
+ moon:'<path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/>',
+ thermo:'<path d="M14 14.8V3.5a2.5 2.5 0 0 0-5 0v11.3a4.5 4.5 0 1 0 5 0z"/>',
+ signal:'<path d="M2 20h.01M7 20v-4M12 20v-8M17 20V8M22 20V4"/>',
+ down:'<circle cx="12" cy="12" r="10"/><polyline points="8 12 12 16 16 12"/><line x1="12" y1="8" x2="12" y2="16"/>',
+ nav:'<polygon points="3 11 22 2 13 21 11 13 3 11"/>',
+ users:'<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',
+ clock:'<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>',
+ alert:'<path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12" y2="17"/>',
+ ok:'<polyline points="20 6 9 17 4 12"/>', x:'<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
+ wave:'<path d="M2 12c2-3 4-3 6 0s4 3 6 0 4-3 6 0"/>',
+ oxy:'<path d="M9.6 4.6A2 2 0 1 1 11 8H2m10.6 11.4A2 2 0 1 0 14 16H2m15.7-8.3A2.5 2.5 0 1 1 19.5 12H2"/>',
+ send:'<line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>',
+ phone:'<rect x="5" y="2" width="14" height="20" rx="3"/><line x1="12" y1="18" x2="12" y2="18"/>',
+ laptop:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M1 20h22"/>',
+ eye:'<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
+ cal:'<rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/>',
+ spark:'<path d="M12 3l1.9 5.8L20 11l-6.1 2.2L12 19l-1.9-5.8L4 11l6.1-2.2z"/>',
+ file:'<path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="14" y2="17"/>',
+ code:'<polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/>',
+ cloud:'<path d="M18 10h-1.3A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/>',
+ chip:'<rect x="4" y="4" width="16" height="16" rx="3"/><rect x="9" y="9" width="6" height="6"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/>',
+ qr:'<rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM21 14v.01M14 21h.01M17 21h4v-4"/>',
+ mountain:'<path d="M3 20 10 7l4 7 3-4 5 10z"/>', chev:'<polyline points="9 18 15 12 9 6"/>', back:'<polyline points="15 18 9 12 15 6"/>',
+ tap:'<path d="M12 2v4M4.9 4.9l2.8 2.8M2 12h4"/><path d="M11 11l9 3-4 2-2 4z"/>', bell:'<path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/>',
+ plus:'<line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>',
+ headache:'<circle cx="12" cy="14" r="7"/><path d="M12 2v3M5.5 4.5l2 2M18.5 4.5l-2 2M9.5 13h.01M14.5 13h.01M10 17h4"/>',
+ nausea:'<path d="M12 3c3 4 6 7 6 11a6 6 0 0 1-12 0c0-4 3-7 6-11z"/><path d="M9 15c1-1 2 1 3 0s2 1 3 0"/>',
+ fatigue:'<rect x="2" y="7" width="17" height="10" rx="2"/><line x1="22" y1="11" x2="22" y2="13"/><line x1="5.5" y1="10.5" x2="5.5" y2="13.5"/>',
+ dizzy:'<path d="M12 12a1.5 1.5 0 1 1 1.5-1.5 3.5 3.5 0 1 1-3.5-3.5 5.5 5.5 0 1 1-5.5 5.5"/>',
+ hike:'<circle cx="12" cy="4" r="2"/><path d="M12 7l-2 6 3 3v5M10 13l-3 8M12 9l4 3M17 11l1.5 10"/>',
+ car:'<path d="M3 13l2-5a2 2 0 0 1 2-1h10a2 2 0 0 1 2 1l2 5v4a1 1 0 0 1-1 1h-1a2 2 0 0 1-4 0H9a2 2 0 0 1-4 0H4a1 1 0 0 1-1-1z"/><line x1="3" y1="13" x2="21" y2="13"/>',
+ cable:'<path d="M2 5l20-3M12 3.5V7"/><rect x="5" y="7" width="14" height="13" rx="3"/><line x1="5" y1="13" x2="19" y2="13"/><line x1="12" y1="7" x2="12" y2="13"/>',
+ globe:'<circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/>',
+ stop:'<polygon points="7.9 2 16.1 2 22 7.9 22 16.1 16.1 22 7.9 22 2 16.1 2 7.9"/><line x1="8" y1="12" x2="16" y2="12"/>',
+ play:'<polygon points="6 4 20 12 6 20 6 4"/>', pause:'<rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/>',
+ reset:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><polyline points="3 3 3 8 8 8"/>', minus:'<line x1="5" y1="12" x2="19" y2="12"/>',
+ pin:'<path d="M12 22s7-6.2 7-12a7 7 0 0 0-14 0c0 5.8 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/>', aid:'<rect x="3" y="3" width="18" height="18" rx="5"/><path d="M12 8v8M8 12h8"/>', speaker:'<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>',
+};
+function ic(n,s=18,w=2.2){ return `<svg class="ic" width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${ICONS[n]||""}</svg>`; }
+const tile=(n,cls,sm)=>`<span class="tile ${cls} ${sm?"sm":""}">${ic(n,sm?15:18)}</span>`;
+const PCOL={S:"#e9785f",T:"#2aa39b",D:"#3b5b86"};
+const av=(p,s=40)=>`<span class="av ${p.v}" style="width:${s}px;height:${s}px;background:${PCOL[p.id]};font-size:${Math.round(s*.42)}px">${p.name[0]}</span>`;
+const spark=p=>`<span class="spark">${p.log.map(l=>`<i style="height:${4+l.total*1.2}px;background:${l.total>=10?"var(--r)":l.total>=3?"var(--a)":"var(--g)"}"></i>`).join("")}</span>`;
+const hd=(n,cls,title,sub,right)=>`<div class="hd">${tile(n,cls)}<div class="grow"><div class="tt">${title}</div>${sub?`<div class="ss">${sub}</div>`:""}</div>${right?`<div class="r">${right}</div>`:""}</div>`;
+const MASCOT="mascot/giraffe.svg";
+const calm=matchMedia("(prefers-reduced-motion: reduce)").matches;
+function enter(el){ if(!calm&&el.animate) el.animate([{opacity:0,transform:"translateY(10px)"},{opacity:1,transform:"none"}],{duration:320,easing:"cubic-bezier(.2,.8,.2,1)"}); } // once per screen change; re-renders don't replay it
+function pickPerson(){ overlay(`<div class="row" style="margin-bottom:6px"><img src="${MASCOT}" style="width:40px;height:40px;border-radius:12px"><div><h2 style="margin:0">Who are you checking?</h2><div class="mut">Anyone can check anyone — the sick person can't judge themselves.</div></div></div>
+  ${S.people.map(p=>`<div class="person" onclick="overlay('');startCheck('${p.id}')">${av(p,40)}<span class="grow"><b>${p.name}</b> <span class="mut">${p.age}</span><div class="mut">Last: ${p.last} · score ${p.hist.at(-1)}/12</div></span>${ic("chev")}</div>`).join("")}
+  <button class="btn ghost" onclick="overlay('')">Cancel</button>`); }
+
+// ================= signal + outbox =================
+function setOnline(on,why){ if(S.online===on) return; S.online=on; if(on){ log("code","Signal detected"+(why?" ("+why+")":"")+" → outbox flush"); flush(); autoRecheck(); } render(); }
+function toggleSignal(){ setOnline(!S.online,"manual toggle"); }
+function queue(kind,payload){ S.outbox.push({kind,at:S.now,...payload}); if(S.online) flush(); }
+function flush(){
+  S.lastSync=S.now; S.lastPos=(S.down&&S.down.pos)||S.track[S.track.length-1].n; // heartbeat: position + "alive", even with nothing queued
+  if(S.now-S.wxAt>180){ S.wxAt=S.now; log("net","Weather: night lows for the next planned stops (Open-Meteo, elevation-corrected) → saved for offline"); }
+  if(!S.outbox.length) return;
+  const jobs=[...S.outbox].sort((a,b)=>(b.kind==="evac")-(a.kind==="evac")); S.outbox=[];
+  jobs.forEach(j=>{ S.synced.unshift({...j,syncedAt:S.now}); if(j.kind==="question"){ S.cloud++; S.medAns=true; log("cloud","Queued medicine question answered with sources → notification on the phone"); }
+    else log("cloud","Synced "+j.kind+" → Firestore → follow dashboard"); });
+  if(jobs.some(j=>j.kind==="check"||j.kind==="evac")&&S.people[0].log.length>=3&&!S.reviewed){ S.reviewed=true; S.cloud++; log("cloud","Trip review: full check history + track facts → patterns (insight only, rules decide)"); }
+  if(jobs.some(j=>j.kind==="evac"||j.kind==="incident")){ S.cloud+=2; log("cloud","Follower summaries written: Spanish for Sofia's daughter, English for the agency"); }
+  if(jobs.some(j=>j.kind==="evac")&&!S.report){ S.report="draft"; S.cloud++; log("cloud","Incident report auto-drafted from the timestamped records → waiting for agency review (never sent by itself)"); }
+  if(jobs.some(j=>j.kind==="question")) notif(`<div class="row" style="align-items:flex-start">${tile("cloud","t-cloud")}<div class="grow"><b>Answer to your medicine question</b><div class="mut">Arrived with the signal · with sources</div><button class="btn sm c" onclick="notif('');medAnswer()">${ic("file",14)} Read</button><button class="btn sm ghost" onclick="notif('')">Later</button></div></div>`);
+  const cur=S.track[S.track.length-1]; if(cur) cur.worked=S.now;
+  toast(`Signal — sent ${jobs.length} item(s), evacuation first. Look at the website.`); flash("web");
+}
+function autoRecheck(){
+  if(!S.plan.length || S.rechecked) return; S.rechecked=true; S.cloud+=3;
+  log("cloud","Auto plan re-check (3 agent rounds, Maps grounding live): places, altitudes, HRA Pheriche aid post open (autumn): yes");
+  S.plan.forEach(d=>{ if(!d.alt && /thukla/i.test(d.place)){ d.alt=4620; d.src="ai_cloud"; } });
+  const w=planWarnings(S.plan); const i=w.findIndex(x=>x&&x.lvl==="r");
+  S.suggest = i>=0 ? {i,msg:`Day ${i+1} ${S.plan[i].place}: ${w[i].msg}. Add a rest day after it?`} : {i:-1,msg:"Plan looks OK against the ascent rules. HRA Pheriche aid post is open this season."};
+  if (S.planSrc==="ai_device") S.suggest.msg = "Your offline plan had 1 unknown place (Thukla camp → 4,620 m, from grounding). "+S.suggest.msg;
+}
+
+// ================= plan editor (shared by phone + web) =================
+function editDay(i,k,v){ S.plan[i][k]= k==="alt"?(parseInt(v)||0):v; S.plan[i].src="manual"; S.code++; log("code","Manual edit, plan rules re-run (no AI)"); render(); }
+function addRest(i){ const d=S.plan[i]; S.plan.splice(i+1,0,{place:d.place.replace(/ \(rest\)/,"")+" (rest)",alt:d.alt,src:"manual"}); S.code++; log("code","Rest day added after day "+(i+1)); render(); }
+function delDay(i){ S.plan.splice(i,1); render(); }
+function addDay(){ S.plan.push({place:"",alt:0,src:"manual"}); render(); }
+function pickRoute(name){ S.route=name; S.kind=TRIP[name][0]; S.plan=ROUTES[name].map(([place,alt,visit])=>({place,alt,visit:!!visit,src:"route"})); S.planSrc="route"; S.code++; log("code","Bundled route '"+name+"' loaded (works offline, no AI)"); render(); }
+function aiFill(where){
+  const txt=S.fillText.toLowerCase();
+  if (S.online){ S.cloud+=3; log("cloud","Itinerary agent: read text → Maps/Search grounding → build days (sees only the route)"); log("code","Validated altitudes are numbers, days in order"); pickRoute("EBC classic"); S.plan.forEach(d=>d.src="ai_cloud"); S.planSrc="ai_cloud"; render(); return; }
+  S.nano=1;S.nanoT++; log("dev","① extract days [{day, place}] from text (ONLY_ON_DEVICE, structured output)");
+  const parts=txt.split(/,|then|and|\./).map(s=>s.trim()).filter(Boolean); const days=[];
+  parts.forEach(p=>{ if(/rest/.test(p)){ const last=days[days.length-1]; if(last) days.push({place:last.place+" (rest)",alt:last.alt,src:"ai_device"}); return; }
+    const name=p.replace(/tomorrow|there|we go|to /g,"").trim(); if(!name) return;
+    const key=Object.keys(GAZ).find(k=>name.includes(k)); days.push({place:key?key.replace(/\b\w/g,c=>c.toUpperCase()):name.replace(/\b\w/g,c=>c.toUpperCase()),alt:key?GAZ[key]:0,src:"ai_device"}); });
+  S.code++; log("code","Altitudes from the offline gazetteer; unknown place left blank (never invented)");
+  S.plan=days; S.planSrc="ai_device"; S.rechecked=false; render();
+  toast("Plan filled on this phone by offline AI. Toggle the signal pill (top right of the phone): the cloud then re-checks it.");
+}
+function planChart(days,w,H=120,maxW=560){ // sleeping altitude per night: area line, 3,000 m zone, dots coloured by the rule that fired
+  const web=maxW>300, W=web?400:300, Hh=web?150:140, l=26, r=12, t=18, b=20, f=8.8;
+  const pts=[{place:"start",alt:planStart(),start:1},...days.map(d=>({...d,alt:d.alt||0}))];
+  const known=pts.filter(p=>p.alt), lo=Math.max(0,Math.floor(Math.min(...known.map(p=>p.alt))/1000)*1000), hi=Math.ceil((Math.max(...known.map(p=>p.alt))+500)/1000)*1000;
+  const X=i=>l+i*(W-l-r)/Math.max(pts.length-1,1), Y=a=>t+(Hh-t-b)*(1-(a-lo)/(hi-lo));
+  const col=(d,i)=> d.start?"#8a93a8": d.visit?"#8b6cf0": w[i-1]&&w[i-1].lvl==="r"?"#d23c2f": w[i-1]&&w[i-1].lvl==="a"?"#e8900c": /rest/.test(d.place)?"#2f6fd6":"#1f9d61";
+  const grid=[]; for(let a=lo;a<=hi;a+=1000) grid.push(`<line x1="${l}" x2="${W-r}" y1="${Y(a)}" y2="${Y(a)}" stroke="#e8edf3"/><text x="${l-4}" y="${Y(a)+3}" font-size="${f-1}" text-anchor="end" fill="#8a93a8">${a/1000}k</text>`);
+  const seq=pts.map((p,i)=>({p,i})).filter(o=>o.p.alt&&!o.p.visit), line=seq.map((o,k)=>`${k?"L":"M"}${X(o.i).toFixed(1)},${Y(o.p.alt).toFixed(1)}`).join("");
+  const band=3000>lo&&3000<hi?`<rect x="${l}" y="${t-6}" width="${W-l-r}" height="${Y(3000)-t+6}" fill="#fff6e6"/><line x1="${l}" x2="${W-r}" y1="${Y(3000)}" y2="${Y(3000)}" stroke="#f0c37a" stroke-dasharray="4 3"/>`:"";
+  return `<svg viewBox="0 0 ${W} ${Hh}" style="width:100%;height:auto;display:block">${band}${grid.join("")}
+    ${seq.length?`<path d="${line} L${X(seq.at(-1).i)},${Hh-b} L${X(seq[0].i)},${Hh-b}Z" fill="#27375a" opacity=".07"/><path d="${line}" fill="none" stroke="#27375a" stroke-width="2.2" stroke-linejoin="round"/>`:""}
+    ${pts.map((d,i)=>{ const x=X(i), y=d.alt?Y(d.alt):Hh-b, c=col(d,i), bad=i&&w[i-1]&&w[i-1].lvl!=="i";
+      return `${d.visit?`<line x1="${x}" x2="${x}" y1="${y}" y2="${Hh-b}" stroke="#8b6cf0" stroke-dasharray="2 2"/>`:""}<circle cx="${x}" cy="${y}" r="${bad?5.5:4.2}" fill="${d.alt?c:"#fff"}" stroke="${d.alt?"#fff":"#d23c2f"}" stroke-width="${d.alt?1.6:1.8}"/>
+        <text x="${i?x:x+5}" y="${y-8}" font-size="${f}" font-weight="800" text-anchor="${i?"middle":"start"}" fill="${bad?c:"#27375a"}">${d.alt?(d.alt/1000).toFixed(1):"?"}</text>
+        <text x="${x}" y="${Hh-7}" font-size="${f-.8}" text-anchor="middle" fill="#8a93a8">${d.start?"start":"D"+i}</text>`; }).join("")}</svg>
+    <div class="cleg"><span><i style="background:#1f9d61"></i>OK</span><span><i style="background:#e8900c"></i>watch</span><span><i style="background:#d23c2f"></i>breaks a rule</span><span><i style="background:#2f6fd6"></i>rest day</span>${days.some(d=>d.visit)?'<span><i style="background:#8b6cf0"></i>day visit</span>':""}</div><div class="mut" style="font-size:10.5px;margin-top:2px"><span style="display:inline-block;width:10px;height:10px;background:#fff1dc;border:1px solid #f0c37a;border-radius:3px;vertical-align:-1px"></span> above 3,000 m: sleep max +500 m higher per night · numbers = km where you sleep</div>`;
+}
+function planEditor(where){
+  const w=planWarnings(S.plan);
+  const srcB={route:'<span class="badge code">route</span>',manual:'<span class="badge code">typed</span>',ai_device:'<span class="badge dev">'+(where==="phone"?"AI":"on-device AI")+'</span>',ai_cloud:'<span class="badge cloud">'+(where==="phone"?"cloud":"cloud AI")+'</span>'};
+  return `
+  <div class="seg">${Object.entries(KINDS).map(([k,[e,l]])=>`<button class="${(S.kind||"A")===k?"on":""}" onclick="tap();pickRoute(KINDS.${k}[2][0])"><span class="e">${ic(e,20)}</span>${l}</button>`).join("")}</div>
+  <div class="chips">${KINDS[S.kind||"A"][2].map(n=>`<button class="${S.route===n?"on":""}" onclick="tap();pickRoute('${n}')">${n}</button>`).join("")}</div>
+  <div class="mut" style="font-size:11px;margin:-2px 0 4px">${{A:"Walking up over days.",B:"Riding up over days: the rules count where you sleep, not how you got there.",C:"Up for a few hours, sleep low. No sleeping-altitude rule; checks and “go down” still apply."}[S.kind||"A"]} Start: ${planStart().toLocaleString()} m.</div>
+  ${S.plan.length?`<div class="card" style="padding:10px 10px 8px">${planChart(S.plan,w,where==="web"?140:100,where==="web"?560:230)}</div>`:""}
+  <div class="card" style="padding:6px 8px 8px"><table class="pe">${S.plan.map((d,i)=>`<tr><td class="mut">D${i+1}</td>
+     <td><input value="${d.place}" onchange="editDay(${i},'place',this.value)"></td>
+     <td><input class="alt ${d.alt?"":"need"}" value="${d.alt||""}" placeholder="m?" onchange="editDay(${i},'alt',this.value)"></td>
+     <td>${srcB[d.src]||""}</td>
+     <td><button class="x" title="add a rest day after this day" onclick="addRest(${i})">${ic("plus",11,3)}rest</button><button class="x" title="remove this day" onclick="delDay(${i})">${ic("x",12,2.6)}</button></td></tr>
+     ${w[i]?`<tr><td></td><td colspan="4" class="wtxt ${w[i].lvl==="r"?"r":w[i].lvl==="i"?"mut":"a"}">${ic(w[i].lvl==="r"?"stop":w[i].lvl==="i"?"cable":"alert",12,2.4)} ${w[i].msg}</td></tr>`:""}`).join("")}</table>
+  <button class="btn sm ghost" onclick="addDay()">${ic("plus",14,2.6)} add day</button></div>
+  <div class="card">${hd("spark",S.online?"t-cloud":"t-dev","Fill from text","optional · paste, type or say the trip",S.online?'<span class="badge cloud">cloud AI · signal</span>':'<span class="badge dev">on device · offline</span>')}
+    <textarea oninput="S.fillText=this.value">${S.fillText}</textarea>
+    <button class="btn sm" onclick="tap();aiFill('${where}')">${ic("spark",14)} Fill the days</button>
+    <div class="mut" style="margin-top:4px">AI only fills the table — you can edit everything; the rules are code.</div></div>`;
+}
+
+// ================= PHONE =================
+function go(v){ S.phone=v; render(); $("pscreen").scrollTop=0; }
+function renderPhone(){
+  $("clock").textContent=clock(S.now);
+  $("sig").className="pill "+(S.online?"on":"off"); $("sig").innerHTML=ic("signal",12,2.6)+(S.online?" Signal":" No signal");
+  $("obadge").innerHTML=S.outbox.length?`<span class="outb">${ic("send",11,2.6)} ${S.outbox.length} waiting</span>`:"";
+  const f=trackFacts(), T={today:["Today",`${f.cur.n} · ${f.cur.alt.toLocaleString()} m`],plan:["Plan","optional · works offline"],pair:["Pair","family, agency, companion phones"],
+    check:["Check",S.cur?`${S.cur.name.split(" ")[0]} · Lake Louise score`:""],result:["Result",S.cur?S.cur.name.split(" ")[0]:""],down:["Going down",S.down?`with ${S.down.name}`:""]}[S.phone];
+  $("appbar").innerHTML=`<img src="${MASCOT}" alt=""><div><div class="t">${T[0]}</div><div class="s">${T[1]}</div></div>${S.phone==="today"&&S.people.some(p=>p.v==="go_down"||p.v==="no_higher")?`<div class="r"><span class="chipx a">${ic("alert",12)} ${S.people.filter(p=>p.v==="no_higher"||p.v==="go_down").length} watch</span></div>`:""}`;
+  const nav=[["today","home","Today"],["plan","map","Plan"],["fab","check","Check"],["pair","link","Pair"],["down","down","Down"]];
+  $("ptabs").innerHTML=nav.map(([k,i,l])=> k==="fab"?`<button class="fab" onclick="tap();pickPerson()"><span class="c">${ic(i,26,2.6)}</span>${l}</button>`
+    :`<button class="${S.phone===k||(k==="today"&&0)?"on":""} ${k==="down"?"down"+(S.down?" live":""):""}" ${k==="down"&&!S.down?"disabled":""} onclick="go('${k}')">${ic(i,22)}${l}</button>`).join("");
+  const el=$("pscreen"); el.innerHTML={today:pToday,plan:pPlan,pair:pPair,check:pCheck,result:pResult,down:pDown}[S.phone]();
+  if(S._lp!==S.phone){ S._lp=S.phone; enter(el); }
+}
+function mapFrame(pts,extra){ // zoom the viewBox to the points, so a short track isn't a tiny dot in an empty map
+  const xs=pts.map(p=>p.x).concat(extra.map(e=>e[0])), ys=pts.map(p=>p.y).concat(extra.map(e=>e[1])), pad=24;
+  const minx=Math.min(...xs)-pad, maxx=Math.max(...xs)+pad+36, miny=Math.min(...ys)-pad-6, maxy=Math.max(...ys)+pad;
+  const w=Math.max(maxx-minx,(maxy-miny)*1.5,120), h=w/1.5;
+  return {x:(minx+maxx)/2-w/2, y:(miny+maxy)/2-h/2, w, h, u:w/300};
+}
+const HOSP=[222,150];
+// ---- map: terrain, your track (solid), today's remaining route (dashed), signal badges, aid post, live position
+function terrain(id){ let c=""; for(let k=1;k<=7;k++) c+=`<ellipse cx="305" cy="-10" rx="${k*44}" ry="${k*32}" fill="none" stroke="#cbdac3" stroke-width=".8"/>`;
+  for(let k=1;k<=3;k++) c+=`<ellipse cx="-20" cy="20" rx="${k*30}" ry="${k*22}" fill="none" stroke="#d3e0cc" stroke-width=".7"/>`;
+  return `<defs><linearGradient id="ter${id}" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#f1f5ec"/><stop offset="1" stop-color="#dbe7d3"/></linearGradient></defs>
+  <rect width="300" height="200" fill="url(#ter${id})"/>${c}
+  <path d="M0,196 C50,192 92,176 128,160 S205,122 300,104" fill="none" stroke="#bcd8ec" stroke-width="5" stroke-linecap="round"/>
+  <g transform="translate(16,18)"><circle r="9" fill="#ffffffcc"/><path d="M0,-6 L3.5,4 L0,2 L-3.5,4Z" fill="#27375a"/></g>`; }
+function pill(x,y,txt,kind,left){ const w=txt.length*4.7+12; if(!left&&x+7+w>296) left=true; if(left&&x-7-w<4) left=false; const X=left?x-w-7:x+7, bg={cur:"#27375a",sig:"#1f9d61",aid:"#d23c2f",down:"#d23c2f"}[kind]||"#ffffff", fg=bg==="#ffffff"?"#1d2742":"#fff";
+  return `<g><rect x="${X}" y="${y-7.5}" width="${w}" height="15" rx="7.5" fill="${bg}" ${bg==="#ffffff"?'stroke="#d6dee8" stroke-width=".7"':""}/><text x="${X+6}" y="${y+3}" font-size="8.6" font-weight="800" fill="${fg}" font-family="ui-rounded,system-ui">${txt}</text></g>`; }
+function sigBadge(p){ return `<g transform="translate(${p.x},${p.y})"><circle r="6.5" fill="#1f9d61" stroke="#fff" stroke-width="1.6"/><path d="M-2.6,2.4v-1.2M0,2.4v-3M2.6,2.4v-5" stroke="#fff" stroke-width="1.3" stroke-linecap="round"/></g>`; }
+function aidPin(u=1){ return `<g transform="translate(${HOSP[0]},${HOSP[1]})"><rect x="-6.5" y="-6.5" width="13" height="13" rx="4" fill="#d23c2f" stroke="#fff" stroke-width="1.5"/><path d="M0,-3.5v7M-3.5,0h7" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></g>`; }
+function here(p,c="#2f6fd6"){ return `<g transform="translate(${p.x},${p.y})"><circle r="6" fill="${c}" opacity=".35"><animate attributeName="r" values="6;15" dur="1.8s" repeatCount="indefinite"/><animate attributeName="opacity" values=".45;0" dur="1.8s" repeatCount="indefinite"/></circle><circle r="6" fill="${c}" stroke="#fff" stroke-width="2.2"/></g>`; }
+function trackMap(down){
+  const pts=S.track, d=S.down, cur=down&&d&&d.pos?([...pts].reverse().find(p=>p.n===d.pos)||pts.at(-1)):pts.at(-1);
+  const line=a=>a.map(p=>p.x+","+p.y).join(" "), last=pts.at(-1);
+  const todo=!S.walked?[pts.at(-1),...WALK.filter(w=>!pts.some(p=>p.n===w.n))]:[];
+  const target=pts.find(p=>p.n==="Tengboche");
+  const downPath=down?pts.slice(pts.indexOf(target)):[];
+  const L=[]; const lab=(p,txt,kind)=>{ if(L.some(q=>Math.abs(q[0]-p.x)<62&&Math.abs(q[1]-p.y)<16)) return ""; L.push([p.x,p.y]); return pill(p.x,p.y-12,txt,kind,p.x>196); };
+  const labels=[lab(cur,`${cur.n} · ${cur.alt.toLocaleString()} m`,down?"down":"cur"),
+    down&&target!==cur?lab(target,`${target.n} · slept well`,"sig"):"",
+    !S.walked?lab(WALK.at(-1),`Dingboche · 4,410 m (tonight)`,""):"",
+    ...pts.filter(p=>p.sig>=2&&p!==cur).map(p=>lab(p,`${p.n} · signal`,"sig")),
+    ...pts.filter(p=>/Namche|Tengboche/.test(p.n)&&p!==cur).map(p=>lab(p,`${p.n} ${p.alt.toLocaleString()}`,""))].join("");
+  return `<svg viewBox="0 0 300 200" style="width:100%;border-radius:14px;display:block">${terrain(down?"d":"t")}
+    ${todo.length>1?`<polyline points="${line(todo)}" fill="none" stroke="#8a97ab" stroke-width="2.4" stroke-dasharray="4 4" stroke-linecap="round"/>`:""}
+    <polyline points="${line(pts)}" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+    <polyline points="${line(pts)}" fill="none" stroke="#27375a" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/>
+    ${down?`<polyline points="${line(downPath)}" fill="none" stroke="#d23c2f" stroke-width="4.6" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1 7"/>`:""}
+    ${pts.filter(p=>p.sig<2).map(p=>`<circle cx="${p.x}" cy="${p.y}" r="2.6" fill="#fff" stroke="#27375a" stroke-width="1.4"/>`).join("")}
+    ${pts.filter(p=>p.sig>=2).map(sigBadge).join("")}
+    ${aidPin()}${pill(HOSP[0],HOSP[1]+14,"HRA aid post","aid",HOSP[0]>196)}
+    ${here(cur,down?"#d23c2f":"#2f6fd6")}${labels}</svg>
+    <div class="mleg"><span><i style="background:#27375a"></i>your track</span>${!S.walked?'<span><i class="dash"></i>today, planned</span>':""}${down?'<span><i style="background:#d23c2f"></i>way down = way up, reversed</span>':""}<span><i class="sg"></i>data worked here</span><span><i class="ad"></i>aid post</span></div>`;
+}
+// ---- altitude profile: the climb as a shape, nights marked, today's gain as a bracket
+function altProfile(down){
+  const pts=[...S.track], plan=!S.walked?WALK.filter(w=>!pts.some(p=>p.n===w.n)):[];
+  const all=[...pts,...plan], W=300,H=104,l=34,r=24,t=16,b=20;
+  const lo=Math.floor((Math.min(...all.map(p=>p.alt))-150)/500)*500, hi=Math.ceil((Math.max(...all.map(p=>p.alt))+150)/500)*500;
+  const X=i=>l+i*(W-l-r)/Math.max(all.length-1,1), Y=a=>t+(H-t-b)*(1-(a-lo)/(hi-lo));
+  const path=a=>a.map((p,i)=>`${i?"L":"M"}${X(i).toFixed(1)},${Y(p.alt).toFixed(1)}`).join("");
+  const grid=[]; for(let a=lo;a<=hi;a+=500) grid.push(`<line x1="${l}" x2="${W-r}" y1="${Y(a)}" y2="${Y(a)}" stroke="#e8edf3"/><text x="${l-5}" y="${Y(a)+3}" font-size="8" text-anchor="end" fill="#8a93a8">${(a/1000).toFixed(1)}k</text>`);
+  const nights=[["Namche","Nov 25"],["Tengboche","Nov 26"]].concat(S.walked?[["Dingboche","tonight"]]:[]);
+  const ni=nights.map(([n,lab])=>{ const i=all.findIndex(p=>p.n===n); return i<0?"":`<g><circle cx="${X(i)}" cy="${Y(all[i].alt)}" r="4.5" fill="#fff" stroke="#27375a" stroke-width="2"/><text x="${X(i)}" y="${Y(all[i].alt)-8}" font-size="8.4" font-weight="800" text-anchor="${i===all.length-1?"end":"middle"}" fill="#27375a">${all[i].alt.toLocaleString()}</text><text x="${X(i)}" y="${H-6}" font-size="7.6" text-anchor="${i===all.length-1?"end":"middle"}" fill="#8a93a8">${lab}</text></g>`; }).join("");
+  const ti=all.findIndex(p=>p.n==="Tengboche"), di=all.findIndex(p=>p.n==="Dingboche");
+  const gain=di>0?`<g><path d="M${W-r+5},${Y(all[ti].alt)} h4 V${Y(all[di].alt)} h-4" fill="none" stroke="#e8900c" stroke-width="1.6"/><rect x="${W-r-66}" y="${(Y(all[ti].alt)+Y(all[di].alt))/2-7.5}" width="58" height="15" rx="7.5" fill="#fff1dc"/><text x="${W-r-37}" y="${(Y(all[ti].alt)+Y(all[di].alt))/2+3}" font-size="8.6" font-weight="800" text-anchor="middle" fill="#9a5a00">+${all[di].alt-all[ti].alt} m</text></g>`:"";
+  let dn=""; if(down&&S.down){ const d=S.down, ci=Math.max(0,all.findIndex(p=>p.n===d.pos)), ty=Y(d.target);
+    dn=`<line x1="${l}" x2="${W-r}" y1="${ty}" y2="${ty}" stroke="#1f9d61" stroke-width="1.4" stroke-dasharray="4 3"/><text x="${W-r}" y="${ty+12}" font-size="8" font-weight="800" text-anchor="end" fill="#1f9d61">target: slept well · ${d.target.toLocaleString()} m</text>
+      <circle cx="${X(d.pos?ci:all.length-1)}" cy="${Y(d.alt)}" r="6" fill="#d23c2f" stroke="#fff" stroke-width="2"/>`; }
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;display:block">
+    <defs><linearGradient id="ar${down?1:0}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f6fd6" stop-opacity=".28"/><stop offset="1" stop-color="#2f6fd6" stop-opacity="0"/></linearGradient></defs>
+    ${grid.join("")}
+    <path d="${path(pts)} L${X(pts.length-1)},${H-b} L${X(0)},${H-b}Z" fill="url(#ar${down?1:0})"/>
+    <path d="${path(pts)}" fill="none" stroke="#27375a" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"/>
+    ${plan.length?`<path d="M${X(pts.length-1)},${Y(pts.at(-1).alt)} ${plan.map((p,k)=>`L${X(pts.length+k)},${Y(p.alt)}`).join(" ")}" fill="none" stroke="#8a97ab" stroke-width="2.2" stroke-dasharray="4 4"/>`:""}
+    ${ni}${down?"":gain}${dn}</svg>`;
+}
+function nightsMini(){ const n=[3440,3867].concat(S.walked?[S.sleepAlt]:[4410]), mx=4600, mn=3000;
+  return `<svg viewBox="0 -4 96 78" width="96" height="78">${n.map((a,i)=>{ const h=8+40*(a-mn)/(mx-mn), x=6+i*31, last=i===n.length-1, big=last&&a-n[i-1]>500;
+    return `<rect x="${x}" y="${62-h}" width="22" height="${h}" rx="6" fill="${big?"#ffcf4a":last?"#ffffffd0":"#ffffff55"}"/><text x="${x+11}" y="${58-h}" font-size="8.5" font-weight="800" text-anchor="middle" fill="#fff">${(a/1000).toFixed(1)}</text><text x="${x+11}" y="72" font-size="7.5" text-anchor="middle" fill="#cfdaef">${last?(S.walked?"tonight":"plan"):i?"Nov 26":"Nov 25"}</text>`; }).join("")}</svg>`; }
+function followMap(){ const p=[...S.track].reverse().find(q=>q.n===S.lastPos)||S.track[S.track.length-1];
+  return `<svg viewBox="0 0 300 200" style="width:100%;border-radius:14px;display:block">${terrain("f")}${aidPin()}${pill(HOSP[0],HOSP[1]+14,"HRA aid post","aid",true)}${here(p)}${pill(p.x,p.y-14,`${p.n} · ${p.alt.toLocaleString()} m · ${clock(S.lastSync).split("· ")[1]}`,"cur",p.x>196)}</svg>
+   <div class="legend">Followers get the last point only. The trail stays on the phone.</div>`; }
+function pToday(){ // the day as a story: done → NOW → next. One obvious thing to do.
+  const f=trackFacts(), cur=f.cur, ox=oxyCalc(), w=planWarnings(S.plan);
+  const amber=S.people.filter(p=>p.v==="no_higher"||p.v==="go_down");
+  const eveDone=p=>p.log.length&&p.log.at(-1).t>=18*60&&!(p.self&&p.self.pending);
+  const allEve=S.people.every(eveDone), nEve=S.people.filter(eveDone).length;
+  const ti=S.plan.findIndex(d=>/dingboche \(rest\)/i.test(d.place));
+  const tomorrow = S.plan.length ? (ti>=0?`Rest day in Dingboche (your plan) — sleep at the same altitude.`:`${(S.plan[5]||{}).place||"?"} (your plan) ${w[5]?ic("alert",12):""}`) : `<span class="a">No plan yet — the app still works from GPS.</span> <a class="link" onclick="go('plan')">Add one</a>`;
+  const nightS = S.down?"done": S.timer?(S.timer.at<=S.now?"now":"next"): (allEve&&S.walked?"skip":"next");
+  const t=wx(S.walked?"Dingboche":"Tengboche");
+  const due=S.people.find(p=>!eveDone(p));
+  const nx = S.down ? {l:"Back to going down",f:"go('down')"}
+    : S.timer&&S.timer.at<=S.now ? {l:`Re-check ${S.timer.name} now`,f:`startCheck('${S.timer.id}')`}
+    : S.walked&&due ? {l:due.self&&due.self.pending?`Check ${due.name.split(" ")[0]} in person`:`Check ${due.name.split(" ")[0]}`,f:`startCheck('${due.id}')`}
+    : S.suggest&&S.suggest.i>=0 ? {l:"Review plan change (cloud)",f:`document.getElementById('sugg').scrollIntoView({behavior:'smooth',block:'center'})`}
+    : S.medAns ? {l:"Read medicine answer",f:"medAnswer()"}
+    : !S.walked ? {l:"Start today's walk",f:"walkToday()"}
+    : S.timer ? {l:`Night re-check · ${hhmm(S.timer.at)}`,f:`toast('Alarm set for ${hhmm(S.timer.at)} — it rings even if the phone sleeps.')`} : null;
+  const person=p=>`<div class="person" onclick="startCheck('${p.id}')">${av(p,38)}
+     <span class="grow"><b>${p.name}</b> <span class="mut">${p.age}</span>${p.id==="T"&&S.tomPaired?` <span class="dv2 ok">${ic("phone",10,2.6)} own phone · paired</span>`:""}<div class="mut">${p.self&&p.self.pending?`<span class="a"><b>Self-check ${p.self.total}/12 → check him in person</b></span>`:(eveDone(p)?`<span class="gr">${ic("ok",11,3)}</span> checked ${p.last} · score ${p.hist.at(-1)}/12`:`<b style="color:var(--cloud)">Due now</b> · last ${p.last}`)}${spark(p)}</div></span>${ic("chev",18)}</div>`;
+  const steps=[
+    ["done","check","t-check","Morning check · 07:10","Reminder rang 07:00 · everyone OK at Tengboche (3,867 m)."],
+    [S.walked?"done":"now","nav","t-gps", S.walked?"Walked to Dingboche":"Walk Tengboche → Dingboche",
+      S.walked?`+${f.gainToday} m · ${hm(f.upMin)} · data worked at Pangboche`:"GPS records the way, no internet needed. Today is +543 m — above the 500 m/day rule.",
+      ""],
+    [!S.walked?"next":(allEve?"done":"now"),"users","t-check", `Evening check — everyone ${S.walked?`<span class="mut">${nEve}/${S.people.length}</span>`:""}`,
+      S.walked?"Reminder rang on arrival. Altitude sickness usually starts 2–12 h after arriving higher (CDC).":"A reminder rings by itself when you arrive. Altitude sickness usually starts 2–12 h after arriving higher (CDC).", S.walked?S.people.map(person).join(""):""],
+    [nightS,"moon","t-night", `Night re-check · ${hhmm(NIGHT)}`,
+      S.timer?`Only <b>${S.timer.name}</b> — she was amber. Oxygen is lowest during sleep, so it often gets worse at night.`
+             :(nightS==="skip"?"Not needed tonight: nobody is amber.":"Only for anyone amber in the evening check."),
+      S.walked&&t!==null?`<div class="row" style="margin-top:7px;align-items:flex-start">${tile("thermo","t-wx",1)}<div class="mut"><b style="color:var(--ink)">${t} °C tonight</b> · forecast saved ${ago(S.wxAt)}${coldTips(t).length?`<br>${coldTips(t).map(x=>"• "+x).join("<br>")}`:""}</div></div>`:""],
+    ["next","cal","t-plan","Tomorrow",tomorrow,
+      (amber.length?`<div class="warn" style="margin:7px 0 0">${ic("alert",14)} <b>${amber.map(p=>p.name.split(" ")[0]).join(", ")}: don't go higher tomorrow.</b> The plan already has a rest day.</div>`:"")+
+      (S.suggest?`<div class="info" id="sugg" style="margin:7px 0 0"><span class="badge cloud">cloud AI</span> <b>Plan check:</b> ${S.suggest.msg}
+       <div>${S.suggest.i>=0?`<button class="btn sm c" onclick="tap();addRest(${S.suggest.i});S.suggest=null;render()">${ic("ok",14)} Apply</button>`:""}<button class="btn sm ghost" onclick="S.suggest=null;render()">Dismiss</button></div></div>`:"")],
+  ];
+  return `
+  <div class="hero"><div class="row" style="align-items:flex-start"><div class="grow"><div class="k">${ic("pin",12,2.6)} You are at</div><div class="place">${cur.n}</div><div class="alt">${cur.alt.toLocaleString()}<span class="u">m</span></div></div>
+    <div class="nights"><div class="k" style="text-align:right">Sleeping alt. · km</div>${nightsMini()}</div></div>
+    <div style="color:#dbe6f5;font-size:12px;margin-top:2px">${S.walked?`Tonight you sleep <b style="color:#fff">${f.gainToday} m higher</b> than last night.`:`Day 5 · tonight you sleep higher than ever on this trip.`}</div>
+    <div class="chips"><span class="chipx">${ic("signal",12,2.6)} GPS · no internet</span>${t!==null?`<span class="chipx">${ic("thermo",12,2.6)} ${t} °C tonight</span>`:""}</div>
+    ${nx?`<button class="nextbtn" onclick="${nx.f}"><span class="k2">Next</span>${nx.l}${ic("chev",18,2.6)}</button>`:`<div class="nextbtn done">${ic("ok",16,3)} All done for today</div>`}</div>
+  ${S.oxy.inUse!==null&&ox?`<div class="card row">${tile("oxy","t-oxy")}<div class="grow"><b>Oxygen</b><div class="mut">time left (fixed maths)</div></div><div class="big2">${hm(ox.total)}</div></div>`:""}
+  <h3 style="margin:4px 2px 10px">Today's story</h3>
+  <div class="tl">${steps.map(([st,icon,cls,tt,sub,body])=>`<div class="st ${st}"><span class="tile ${st==="done"?"t-done":st==="now"?cls:"t-mute"}">${ic(st==="done"?"ok":icon,17,2.4)}</span>
+     <div class="tt">${st==="now"?'<span class="nowtag">NOW</span> ':""}${tt}</div><div class="mut">${sub}</div>${body||""}</div>`).join("")}</div>
+  <div class="card">${hd("map","t-gps","Your way up","recorded by GPS · no internet")}${trackMap(false)}<div class="prof">${altProfile(false)}</div></div>
+  <div class="disc">${ic("ok",11)} Everything on this screen works in airplane mode.</div>`;
+}
+function walkToday(){
+  if(S.walkingToday) return; S.walkingToday=true; tap(); setOnline(false,"airplane"); S.now=8*60; let i=0; log("gps","Recording track every few minutes (no internet needed); signal level logged at each point");
+  const t=setInterval(()=>{ const p={...WALK[i],t:S.now}; S.track.push(p); S.now+=SEG_MIN;
+    log("gps",`${p.n} ${p.alt} m · signal ${p.sig?p.sig+"/3 bars":"none"}${p.sig>=2?" → data works here":""}`);
+    if(p.sig>=2){ S.online=true; flush(); autoRecheck(); } else S.online=false;
+    i++; render();
+    if(i===WALK.length){ clearInterval(t); S.walked=true; S.sleepAlt=4410; S.now=18*60+20; S.online=false; S.code++;
+      log("code","Night median altitude → sleeping altitude 4,410 m; +543 m vs last night (rule ≤500 m) → warning"); log("code","Signal spot learned: Pangboche (data worked at 09:40)"); log("code","Arrived → evening-check reminder (local notification, no internet)"); render();
+      notif(`<div class="row" style="align-items:flex-start">${tile("bell","t-check")}<div class="grow"><b>Evening check · everyone</b><div class="mut">You arrived at 4,410 m (+543 m). Altitude sickness usually starts 2–12 h after arriving — check now, while it's still light.</div><button class="btn sm r" onclick="notif('');pickPerson()">${ic("check",14)} Start</button><button class="btn sm ghost" onclick="notif('')">In 30 min</button></div></div>`); }
+  },700);
+}
+function pPlan(){
+  return `<div class="mut" style="margin:0 2px 8px">Pick a trip, type the days by hand, or let AI fill them. Never blocks Today.</div>
+  ${planEditor("phone")}
+  <div class="card">${hd("phone","t-dev","Ready for offline","downloaded on Wi-Fi")}<div class="row" style="flex-wrap:wrap;gap:6px"><span class="chipx g">${ic("map",12)} Offline map</span><span class="chipx g">${ic("mountain",12)} Places</span><span class="chipx g">${ic("chip",12)} Gemini Nano</span></div></div>`;
+}
+function pPair(){ // who is connected, how, and what state each one is in
+  const tom=S.people.find(p=>p.id==="T"), sent=S.synced.length, waiting=S.outbox.length, f=S.followers.length;
+  const link=(ok,txt)=>`<div class="lnk ${ok?"ok":""}"><span></span><b>${txt}</b></div>`;
+  const node=(icon,cls,t,s)=>`<div class="nd"><span class="tile ${cls}">${ic(icon,18)}</span><b>${t}</b><small>${s}</small></div>`;
+  const dev=p=> p.id==="D"?`<span class="dv2 me">${ic("phone",11,2.6)} this phone · leader</span>`
+    : p.id==="S"?`<span class="dv2">${ic("users",11,2.6)} no phone · Dawa checks her</span>`
+    : S.tomPaired?`<span class="dv2 ok">${ic("phone",11,2.6)} own phone · paired</span>`:`<span class="dv2 no">${ic("phone",11,2.6)} own phone · not paired</span>`;
+  const state=p=>{ if(p.id==="T"&&p.self&&p.self.pending) return `<span class="a"><b>Self-check ${p.self.total}/12 · amber</b> → check him in person</span>`;
+    if(p.id==="T"&&p.self&&p.self.done) return `self-check received ${hhmm(p.self.t)} · then checked in person`;
+    return `last check ${p.last} · score ${p.hist.at(-1)}/12`; };
+  const act=p=> p.id!=="T"?"" : !S.tomPaired?`<button class="btn sm" onclick="tap();pairTom()">${ic("qr",14)} Pair</button>`
+    : p.self&&p.self.pending?`<button class="btn sm a" onclick="startCheck('T')">${ic("check",14)} Check</button>`
+    : `<button class="btn sm ghost" onclick="tap();${p.self?"scanTom()":"tomSelfCheck()"}" ${p.self&&p.self.done?"disabled":""}>${ic("qr",14)} Scan result</button>`;
+  return `
+  <div class="card">${hd("link","t-pair","How it connects","no account, no internet needed on the trail")}
+    <div class="flow">${node("phone","t-dev","Tom's phone",S.tomPaired?"paired":"not paired")}${link(S.tomPaired,"QR · offline")}
+      ${node("phone","t-check","This phone","group leader")}${link(S.online&&f,S.online?"signal":"needs signal")}
+      ${node("laptop","t-cloud","Family + agency",f?`${f} following`:"none yet")}</div>
+    <div class="mut" style="margin-top:6px">${waiting?`<b style="color:#9a6200">${waiting} update${waiting>1?"s":""} waiting</b> — sends by itself at the next signal.`:sent?`All sent. Last at ${hhmm(S.lastSync)}, ${S.lastPos}.`:"Nothing to send yet."}</div></div>
+  <h3 style="margin:4px 2px 8px">Your group · ${S.people.length}</h3>
+  ${S.people.map(p=>`<div class="mem">${av(p,40)}<div class="grow"><div class="row" style="gap:6px;flex-wrap:wrap"><b>${p.name}</b>${dev(p)}</div><div class="mut">${state(p)}</div></div>${act(p)}</div>`).join("")}
+  ${S.tomPaired?`<button class="btn sm ghost" style="margin:2px 0 10px" onclick="tomPhone()">${ic("eye",14)} See what Tom's phone shows</button>`:`<div class="mut" style="margin:2px 2px 10px">Pair Tom so he can check himself; his result reaches you by QR.</div>`}
+  <h3 style="margin:6px 2px 8px">Following on the web · ${f}</h3>
+  ${f?S.followers.map(n=>`<div class="mem"><span class="tile t-cloud">${ic("eye",17)}</span><div class="grow"><b>${n.split(" (")[0]}</b><div class="mut">${sent?`has updates up to ${hhmm(S.lastSync)} · ${S.lastPos}`:`joined · waiting for the first update`}</div></div><span class="dv2 ${waiting?"no":"ok"}">${waiting?`${waiting} waiting`:"up to date"}</span></div>`).join("")
+     :`<div class="mem"><span class="tile t-mute">${ic("eye",17)}</span><div class="grow mut">Family and the agency scan your follow code once — at home or here.</div><button class="btn sm" onclick="tap();addFollowers()">${ic("qr",14)} Add</button></div>`}
+  <div class="row" style="gap:6px;margin:4px 0 10px"><button class="btn sm ghost" onclick="showCode('follow')">${ic("qr",14)} Follow code</button><button class="btn sm ghost" onclick="showCode('join')">${ic("qr",14)} Join code for a phone</button></div>
+  <div class="card flat"><div class="mut"><b style="color:var(--ink)">Followers see</b> scores, last position, evacuation requests. <b style="color:var(--ink)">Never</b> medicines, people's own words or the GPS trail.</div></div>
+  <div class="card flat">${hd("link","t-mute","Later","not in the hackathon build")}<div class="mut">Auto-sync by Bluetooth (Nearby Connections) · SpO₂ / heart rate from a watch (Health Connect)</div></div>`;
+}
+function showCode(k){ overlay(`<div class="row" style="margin-bottom:8px">${tile(k==="follow"?"eye":"phone",k==="follow"?"t-cloud":"t-dev")}<div><h2 style="margin:0">${k==="follow"?"Follow this trip":"Join the group"}</h2><div class="mut">${k==="follow"?"Family or agency scan once. Read-only website.":"A trekker's own phone scans this. Works offline."}</div></div></div>
+  <div style="text-align:center;margin:10px 0">${qr(k==="follow"?"follow-trip-ebc":"join-group-"+S.plan.length,180)}</div><div class="mut" style="text-align:center">${k==="follow"?"thinairbuddy.web.app/follow/TAB-EBC-7":"Group TAB-EBC-7 · plan + people names"}</div>
+  <button class="btn" onclick="overlay('')">Done</button>`); }
+function tomPhone(){ const tom=S.people.find(p=>p.id==="T");
+  overlay(`<div class="row" style="margin-bottom:8px"><span class="tile t-dev">${ic("phone",18)}</span><div><h2 style="margin:0">Tom's phone</h2><div class="mut">paired companion · what he sees</div></div></div>
+  <div class="mini">
+    <div class="row"><img src="${MASCOT}" style="width:30px;height:30px;border-radius:9px"><div><b>Dawa's group</b><div class="mut">leader: Dawa · joined by QR</div></div></div>
+    <div class="mem" style="margin-top:8px;background:#fff">${av(tom,36)}<div class="grow"><b>Me</b><div class="mut">${tom.self?`self-check ${hhmm(tom.self.t)}: ${tom.self.total}/12`:"no self-check yet"}</div></div>${tom.self?`<span class="dv2 ${tom.self.total>=3?"no":"ok"}">${tom.self.total>=3?"amber":"ok"}</span>`:""}</div>
+    ${tom.self?`<div class="info" style="margin:8px 0 0">${ic("qr",13)} Show this result to Dawa. ${tom.self.total>=3?"<b>Amber: Dawa will check you in person.</b>":""}</div>`:`<button class="btn sm" onclick="overlay('');tomSelfCheck()">${ic("check",14)} Check myself</button>`}
+    <div class="mut" style="margin-top:8px">He sees <b>only himself</b> and the group plan. Sofia's checks stay on Dawa's phone.</div></div>
+  <button class="btn ghost" onclick="overlay('')">Close</button>`); }
+function addFollowers(){ S.followers=["Sofia's daughter (Madrid)","Agency office (Kathmandu)"]; log("qr","Follow link scanned → web dashboard (read-only)"); S.web="follow"; render(); }
+function pairTom(){ S.tomPaired=true; log("qr","Tom's phone joined the group: plan + group code copied by QR, no internet"); render(); }
+function tomSelfCheck(){ const tom=S.people.find(p=>p.id==="T"); tom.self={total:3,pending:false,done:false,t:S.now};
+  overlay(`<h3>Tom's own phone <span class="mut">(shown here as a pop-up)</span></h3><div class="quote">“Headache, and I'm wrecked”</div>
+   <div class="mut">On his phone: <span class="badge code">tap form</span> (his phone has no Nano) → Lake Louise 3 with headache → <span class="dot no_higher" style="vertical-align:-1px"></span> amber</div>
+   <div style="text-align:center;margin:8px">${qr("tom-check-3")}</div><div class="mut" style="text-align:center">Payload: <code>TAB|T|lls:1,0,2,0|t:18:40</code> (SMS-size)</div>
+   <button class="btn" onclick="tap();overlay('');scanTom()">Dawa's phone scans this QR</button>`); }
+function scanTom(){ const tom=S.people.find(p=>p.id==="T"); if(!tom.self) tomSelfCheck(), overlay("");
+  tom.self.pending=true; tom.self.done=true; tom.v="no_higher"; queue("check",{person:"Tom",code:"T-self",lls:3,v:"no_higher"}); log("qr","Scanned Tom's self-check (Lake Louise 3)"); S.code++; log("code","Companion self-check amber → rule: confirm in person (sick person can't judge themselves)"); go("today"); }
+
+function startCheck(id){ tap(); S.taps=1; S.nano=0; S.cur=S.people.find(p=>p.id===id); S.x=null; S.said=null; S.tests={}; S.listening=false; S.follow=null;
+  log("dev","Model already warm (warmed on app open)"); go("check"); }
+const EM={headache:"headache",gi:"nausea",fatigue:"fatigue",dizziness:"dizzy"};
+function pCheck(){
+  const p=S.cur, f=trackFacts(), es=p.id==="S";
+  const stepI=!S.said?0:1, prog=`<div class="prog">${["Listen","Confirm","Result"].map((x,i)=>`<div class="${i<stepI?"dn":i===stepI?"on":""}">${i+1} · ${x}</div>`).join("")}</div>`;
+  const top=prog+`<div class="who">${av(p,54)}<div class="grow"><div class="n">${p.name.split(" ")[0]}, ${p.age}</div><div class="mut">${ic("globe",12)} ${es?"speaks Spanish":"English"} · history ${spark(p)}</div></div><a class="link" onclick="go('today')">${ic("x",18)}</a></div>`;
+  const selfNote = p.self&&p.self.pending ? `<div class="warn">${ic("alert",14)} Self-checked on his own phone: <b>${p.self.total}/12</b>. Now check in person — the walk test matters.</div>`:"";
+  if(!S.said) return `${top}${selfNote}
+    <div class="say-mascot"><img src="${MASCOT}" alt=""><div class="bubble"><div style="margin-bottom:4px"><span class="badge code">ask this · from last check</span></div><b>“${opener(p)}”</b>${openerEn(p)?`<div class="en">${openerEn(p)}</div>`:""}</div></div>
+    <button class="mic ${S.listening?"listen":""}" onclick="tap();S.listening=true;render()">${ic("mic",48,2)}</button>
+    <div class="mut" style="text-align:center;margin-bottom:10px">${S.listening?"<b style='color:var(--hat)'><i class='rec'></i> Listening</b> (on-device) — pick what they say:":"Tap and let them talk. Any language."}</div>
+    ${S.listening?SAYS[p.id].map((s,i)=>`<button class="say" onclick="said(${i})">“${s.t}”${s.en?`<div class="mut">${s.en}</div>`:""}</button>`).join(""):""}
+    <div style="text-align:center;margin-top:6px"><button class="btn sm ghost" onclick="tapForm()">${ic("tap",14)} No voice / no Nano? 4-question tap form</button></div>`;
+  const s=S.said, x=S.x;
+  const qt=`<div class="quote">“${s.t}”${s.en?`<div class="mut">${s.en}</div>`:""}</div>`;
+  if(S.follow) return `${top}${qt}<div class="say-mascot"><img src="${MASCOT}" alt=""><div class="bubble"><span class="badge dev">on-device AI</span> <b>${S.follow}</b></div></div>
+    <div class="row">${[0,1,2,3].map(n=>`<button class="btn ghost grow" onclick="answerFollow(${n})">${n}</button>`).join("")}</div>`;
+  const needTests = decide(p,x,{}).total>=3 || (s.hints||[]).length || (p.self&&p.self.pending);
+  return `${top}${qt}
+    <div class="card">${hd("chip",s.form?"t-code":"t-dev","What I heard","0 none → 3 severe · tap to fix",`<span class="badge ${s.form?"code":"dev"}">${s.form?"tap form":"on-device AI"}</span>`)}
+      <div class="sym">${Object.keys(LBL).map(k=>{ const was=p.log.at(-1).x[k]; return `<div class="chip" onclick="bump('${k}')"><div class="top"><span class="em">${ic(EM[k],18)}</span>${LBL[k]}<b style="margin-left:auto;font-size:15px">${x[k]}</b></div><div class="row" style="gap:6px"><div class="lv l${x[k]} grow">${[1,2,3].map(n=>`<i class="${x[k]>=n?"on":""}"></i>`).join("")}</div>${was!==x[k]?`<span class="delta ${x[k]>was?"up":"dn"}">${x[k]>was?"↑":"↓"} was ${was}</span>`:""}</div></div>`; }).join("")}</div>
+      <div class="mut" style="margin-top:6px">Context: ${f.gainToday?`+${f.gainToday} m today, `:""}first night at ${(S.walked?S.sleepAlt:3867).toLocaleString()} m.</div></div>
+    ${needTests?`<div class="card">${hd("nav","t-check","Heel-to-toe walk","a few steps, then turn around")}
+      <div class="tri"><button class="btn g" onclick="gait('steady')">${ic("ok",20,2.8)}Steady</button><button class="btn a" onclick="gait('wobbly')">${ic("wave",20,2.8)}Wobbly</button><button class="btn r" onclick="gait('cannot')">${ic("x",20,2.8)}Can't</button></div>
+      <div style="margin-top:8px"><a class="link" onclick="toast('Breath count: 30 s timer, tap per breath ×2 → >20/min counts with another lung sign; >30/min alone = red flag')">+ breath count</a> · <a class="link" onclick="toast('SpO₂ typed in (or from a watch later). Trend only: ~84% is normal at 4,000 m.')">+ SpO₂</a></div></div>`
+     :`<button class="btn" onclick="finish()">See result ${ic("chev",18)}</button>`}`;
+}
+function said(i){ tap(); const s=SAYS[S.cur.id][i]; S.said=s; S.listening=false;
+  if(s.med){ log("code","Medicine question detected (drug name + 'with') → NOT answered on device"); queue("question",{recv:"Medicine question queued → answered by cloud with sources"}); S.said=null; render(); toast("Ask a doctor first. I'll look it up properly when there's signal."); return; }
+  log("code","Red-flag keyword scan on their words");
+  if(s.redflag){ log("code","RED FLAG matched → straight to Go Down (0 Nano calls)"); S.x={headache:0,gi:0,fatigue:0,dizziness:0}; finish(s.redflag); return; }
+  (S.nano++,S.nanoT++); log("dev","① extract symptoms → JSON (context: ~150-token track facts + last check, so 'worse than before' is understood)");
+  if(s.vague){ (S.nano++,S.nanoT++); log("dev","② unclear → one follow-up question"); S.follow=s.follow; S.x={...s.x}; render(); return; }
+  S.x={...s.x}; render(); }
+function answerFollow(n){ tap(); S.follow=null; S.x.headache=n; render(); }
+function tapForm(){ tap(); S.said={t:"(tap form — no AI)",form:true,hints:[]}; S.x={headache:0,gi:0,fatigue:0,dizziness:0}; log("code","Tap form: same score, never a silent cloud call"); render(); }
+function bump(k){ tap(); S.x[k]=(S.x[k]+1)%4; render(); }
+function gait(g){ tap(); S.tests.gait=g; log("code","Heel-to-toe walk: "+g); finish(); }
+function finish(redflag){
+  if(!redflag) tap(); const p=S.cur, r=decide(p,S.x,S.tests,redflag); S.res={...r,redflag};
+  log("code","Verdict "+r.v+" ← "+r.rules.length+" rule(s)");
+  if(S.nano<3){ (S.nano++,S.nanoT++); log("dev",`${S.nano === 1 ? "①" : S.nano === 2 ? "②" : "③"} explain in plain words (${S.said&&S.said.lang==="es"?"Spanish":"English"}) using track facts`); }
+  p.v=r.v; p.hist.push(r.total); p.log.push({t:S.now,alt:(S.down?S.down.alt:trackFacts().cur.alt),total:r.total,x:{...S.x}}); p.last=clock(S.now).split("· ")[1]; if(p.self) p.self.pending=false;
+  const code=p.id+"-"+String(p.hist.length).padStart(2,"0");
+  if(r.v==="go_down") queue("evac",{person:p.name,code,lls:r.total,why:redflag||"unsteady walking + worsening altitude sickness",alt:trackFacts().cur.alt});
+  else queue("check",{person:p.name,code,lls:r.total,v:r.v});
+  if(r.v==="no_higher") S.timer={name:p.name.split(" ")[0],id:p.id,at:S.now+240}; else if(S.timer&&S.timer.id===p.id) S.timer=null;
+  go("result"); }
+function pResult(){
+  const r=S.res,p=S.cur,n=p.name.split(" ")[0],es=S.said&&S.said.lang==="es",f=trackFacts();
+  const big={ok:"OK to continue",no_higher:"Don't go higher",go_down:"Go down now"}[r.v];
+  const sub={ok:"Keep drinking. Check again this evening.",no_higher:"Rest here, drink, no alcohol. Re-check in 4 h — alarm set, even at night.",go_down:`Don't wait for morning. Don't let ${n} go alone.`}[r.v];
+  const gain=f.gainToday||543, alt=(S.walked?S.sleepAlt:4410).toLocaleString();
+  const T={ok:{en:"You're fine. Some tiredness is normal after today's climb.",es:"Estás bien. Algo de cansancio es normal después de la subida de hoy."},
+    no_higher:{en:`Mild altitude sickness on your first night at ${alt} m. Stay here; don't climb tomorrow.`,es:`Tienes un mal de altura leve. Hoy subiste ${gain} m; es tu primera noche a ${alt} m. Descansa aquí y no subas mañana.`},
+    go_down:{en:`Symptoms are getting dangerous. Go down now to ${f.lastWellName} (${f.lastWellAlt} m), where you last slept well.`,es:`Tus síntomas empeoran. Baja ahora a ${f.lastWellName} (${f.lastWellAlt} m), donde dormiste bien.`}}[r.v];
+  const expl=es?T.es:T.en;
+  return `<div class="verdict ${r.v}"><img src="${MASCOT}" class="mascot m-${r.v}" alt=""><div class="big">${big}</div><div>${sub}</div><div style="margin-top:8px"><span class="chipx" style="background:#ffffff30;color:#fff">${n} · score ${r.total}/12</span></div></div>
+    <div class="nextrow">${r.v==="no_higher"?`${tile("bell","t-night",1)}<div><b>Alarm set · re-check ${hhmm(S.now+240)}</b><div class="mut">rings even if the phone sleeps</div></div>`:r.v==="go_down"?`${tile("send","t-down",1)}<div><b>Evacuation request ${S.online?"sent":"queued"}</b><div class="mut">${S.online?"agency and family see it now":"sends by itself at the first signal"}</div></div>`:`${tile("clock","t-done",1)}<div><b>Next check: this evening</b><div class="mut">or any time someone feels worse</div></div>`}</div>
+    <div class="card">${hd("code","t-code","Why","fixed medical rules — not AI")}${r.rules.map(x=>`<div class="rule">${x}</div>`).join("")}</div>
+    <div class="card">${hd("clock","t-gps","History","score at each check · sleeping altitude",'<span class="badge code">fixed code</span>')}${histChart(p)}
+      ${S.online&&review(p)?`<div class="info" style="margin:8px 0 0;font-size:12px"><span class="badge cloud">cloud AI · whole trip</span> ${review(p)} <i>Insight only — the rules decide.</i></div>`:p.log.length>=3?`<div class="mut" style="margin-top:6px">${ic("cloud",13)} With signal, cloud AI reads the whole history and writes a trip review (insight only).</div>`:""}</div>
+    <div class="card">${hd("chip","t-dev","In plain words","for "+n+(es?", in Spanish":""),'<span class="badge dev">on-device AI</span>')}<div style="font-size:15px">${expl}</div>
+      <button class="btn sm ghost" onclick="toast('Reading aloud (on-device text-to-speech)')">${ic("speaker",14)} Read aloud</button>${es?`<div class="mut" style="margin-top:7px">For Dawa, in English: ${T.en}</div>`:""}</div>
+    ${r.v==="go_down"?`<button class="btn r" onclick="tap();startDown()">${ic("down",20)} Start going down →</button>`:`<button class="btn" onclick="tap();go('today')">${ic("ok",18)} Done — back to Today</button>`}
+    <div class="disc">Decision support from published guidelines (Lake Louise 2018, WMS 2024). A doctor or guide decides.</div>`; }
+function startDown(){ const f=trackFacts(); S.down={name:S.cur.name.split(" ")[0],start:f.cur.alt,target:f.lastWellAlt,alt:f.cur.alt,eta:f.estDownMin,next:S.now+30,walking:false,i:S.track.length-1};
+  S.code++; log("code",`Target: ${f.lastWellName} ${f.lastWellAlt} m (last slept well) · ETA ~${hm(f.estDownMin)} = your uphill time ×0.6 (estimate)`); go("down"); }
+function pDown(){
+  const d=S.down, f=trackFacts(), ox=oxyCalc(), firstLight=(S.now<1440+360)?(1440+360-S.now):0, pct=Math.round(100*(d.start-d.alt)/(d.start-d.target));
+  const o=S.oxy, ladderOk=S.online;
+  let oxWarn=""; if(o.inUse!==null&&ox){ if(pct>=100) oxWarn=`<div class="chipx g">${ic("ok",12)} Reached ${f.lastWellName}. ${hm(ox.total)} left.</div>`;
+    else if(ox.total<d.eta*1.5) oxWarn=`<div class="bad">${ic("stop",14)} May not last the way down — keep going, check the spare.</div>`;
+    else if(ox.total<firstLight) oxWarn=`<div class="warn">${ic("alert",14)} Not enough for the night at this flow.</div>`; else oxWarn=`<div class="chipx g" style="white-space:normal">${ic("ok",12)} Enough for the way down (${hm(d.eta)}) and until first light (${hm(firstLight)})</div>`; }
+  return `<div class="dhero"><div class="row"><b style="font-size:15px">${ic("down",18,2.6)} With ${d.name} · don't go alone</b></div>
+    <div class="alts" style="margin-top:6px"><b>${d.alt.toLocaleString()} m</b><span>→ ${f.lastWellName} ${d.target.toLocaleString()} m</span></div>
+    <div class="bar"><i style="width:${Math.min(100,pct)}%"></i></div>
+    <div style="font-size:12.5px;opacity:.92">${pct<100?`−${d.start-d.alt} of −${d.start-d.target} m · ETA ~${hm(d.eta)} (your own track) · re-check ${d.next>S.now?"in "+hm(d.next-S.now):"now"}`:`<b>${ic("ok",13,3)} Arrived. Keep watching; re-check in 1 h.</b>`}</div>
+    ${pct<100?`<button class="btn" style="background:#fff;color:var(--r);margin-top:10px" onclick="tap();walkDown()">${d.walking?ic("pause",16)+" walking…":ic("play",16)+" Walk down (simulate)"}</button>`:""}</div>
+  <div class="card">${hd("map","t-down","The way down","the way you came up, reversed")}${trackMap(true)}<div class="prof">${altProfile(true)}</div></div>
+  <div class="card">${hd("oxy","t-oxy","Oxygen","approximate · fixed maths",'<span class="badge code">code</span>')}
+    ${o.cyl.map((c,i)=>{ const b=ox?ox.per[i].bar:c.bar; return `<div class="cyl"><b style="width:66px">Cyl ${i+1}${o.inUse===i?' <i class="rec g"></i>':""}</b><span class="tank"><i style="width:${Math.max(0,b/3)}%"></i></span><span style="width:52px;text-align:right">${b} bar</span><b style="width:70px;text-align:right">${ox?hm(ox.per[i].min):"—"}</b></div>`; }).join("")}
+    <div class="row" style="margin-top:6px"><span class="mut grow">Flow, set by the guide/doctor:</span><input type="number" value="${o.flow}" style="width:58px;border:1.5px solid var(--line);border-radius:9px;padding:5px;font:inherit;font-weight:800" onchange="S.oxy.flow=this.value;render()"> L/min</div>
+    ${o.inUse===null?`<button class="btn sm" onclick="tap();startO2()">${ic("oxy",14)} Start cylinder 1</button>`:`
+      <div class="row" style="margin:8px 0 4px"><div class="grow"><div class="mut">Total left</div><div class="big2">${hm(ox.total)}</div></div><button class="btn sm ghost" onclick="logGauge()">${ic("eye",14)} Log gauge reading</button></div>
+      <div class="mut">Based on ${ox.measured?`<b>${S.down.name}'s own gauge readings</b> (${ox.measured.n}) → really <b>${ox.flow.toFixed(1)} L/min</b>`:`the set flow (${ox.set} L/min) — log the gauge to use real use`}</div>
+      ${ox.measured&&ox.flow>ox.set*1.15?`<div class="warn" style="margin:6px 0">${ic("alert",14)} Using more than the set ${ox.set} L/min — check mask fit, tubing and regulator for leaks.</div>`:""}
+      ${o.reads.length>1?`<div class="mut" style="font-size:11px">Readings: ${o.reads.map(r=>`${hhmm(r.t)} ${r.gauge} bar${r.T<15?` (${r.T} °C → ${Math.round(r.b15)})`:""}`).join(" · ")} — cold makes the needle read low; compared at 15 °C.</div>`:""}
+      <div style="margin-top:6px">${oxWarn}</div>`}
+    <div class="mut" style="margin-top:6px">Oxygen buys time; going down is the treatment. The app never sets the flow.</div></div>
+  <div class="card">${hd("mic","t-log","Incident log","talk — it becomes timed events",'<span class="badge dev">on-device AI</span>')}
+    ${NOTES.map((nt,i)=>`<button class="say" onclick="note(${i})">${ic("mic",13)} “${nt.t}”</button>`).join("")}
+    ${S.events.map(e=>`<div class="ev"><b>${e.time}</b><span>${e.type} · ${e.d}</span></div>`).join("")}
+    <button class="btn sm ghost" onclick="tap();handover()">${ic("file",14)} Handover card for clinic / helicopter crew</button></div>
+  <div class="card">${hd("send","t-down","Evacuation request","SMS-size message (LLS = Lake Louise score)")}<div class="sms">TAB EVAC S-0${S.people[0].hist.length} LLS${S.people[0].hist.at(-1)} ATAXIA+AMS↑ ${d.alt}m 27.89,86.83 ${clock(S.now).split("· ")[1]}</div>
+    <div class="ladder" style="margin-top:8px">
+      <div>${ladderOk?`<span class="lstep ok">${ic("ok",12,3)}</span>`:`<span class="lstep no">${ic("x",12,3)}</span>`} <span>Data / lodge Wi-Fi ${ladderOk?"— <b class='gr'>sent</b>":""}</span></div>
+      <div>${ladderOk?`<span class="lstep">${ic("minus",12,3)}</span>`:`<span class="lstep no">${ic("x",12,3)}</span>`} <span>SMS (tap send when 1 bar)</span></div>
+      <div><span class="lstep no">${ic("x",12,3)}</span> <span>Satellite SOS — not confirmed in Nepal; share to inReach if you carry one</span></div>
+      <div><span class="lstep go">${ic("signal",12,3)}</span> <span><b>Nearest signal: ${f.sig?f.sig.n:"Pangboche"}</b> ~${hm(f.sigDownMin||90)} down, on your way · measured by this trip</span></div>
+      <a class="link" onclick="porterCard()">${ic("file",13)} Big-text card for a porter / lodge phone</a></div></div>`; }
+function startO2(){ const o=S.oxy; o.inUse=0; o.since=S.now; o.reads=[{cyl:0,t:S.now,gauge:300,T:15,b15:300}]; log("code","Oxygen started; first reading 300 bar (filled, 15 °C). Time left uses set flow until 2 readings"); render(); }
+function logGauge(){ tap(); const o=S.oxy; if(o.inUse===null) return; const last=o.reads.at(-1); if(S.now-last.t<10) S.now=last.t+20; // sim: "20 min later"
+  const T=wx("Dingboche"), true15=300-o.realFlow*(S.now-o.since)/o.cyl[o.inUse].L, gauge=Math.round(true15*(273+T)/288);
+  o.reads.push({cyl:o.inUse,t:S.now,gauge,T,b15:to15(gauge,T)}); S.code++;
+  log("code",`Gauge ${gauge} bar at ${T} °C = ${Math.round(to15(gauge,T))} bar at 15 °C → measured use from ${o.reads.length} readings`); render(); }
+function note(i){ tap(); const nt=NOTES[i]; S.nano=1;S.nanoT++; log("dev","① extract event {time,type,detail} from voice note (ONLY_ON_DEVICE)"); log("code","Validated; doses never invented");
+  S.events.push({time:clock(S.now).split("· ")[1],...nt.ev}); if(nt.o2&&S.oxy.inUse===null) startO2(); queue("incident",{d:nt.ev.d,type:nt.ev.type}); render(); }
+function handover(){ S.nano=1;S.nanoT++; log("dev","① write handover summary from code-assembled facts (ONLY_ON_DEVICE; template if slow or no Nano)");
+  const p=S.people[0];
+  overlay(`<h3>${ic("file",13)} Handover — Sofia (S), 58 <span class="badge dev">on-device AI</span></h3>
+   <div style="font-size:13px"><b>Story:</b> First night at 4,410 m after +543 m. 18:30 mild altitude sickness (Lake Louise ${eveScore(p)}). ${hhmm(NIGHT)} worse (Lake Louise ${p.hist.at(-1)}), vomiting, heel-to-toe walk <b>wobbly</b>. Descent started ${S.down?clock(S.now).split("· ")[1]:""}.<br>
+   <b>Events:</b><br>${S.events.map(e=>`• ${e.time} ${e.d}`).join("<br>")||"• none logged"}<br>
+   <b>Medicines (her own list):</b> blood-pressure tablet daily.<br><b>Oxygen:</b> ${S.oxy.inUse!==null?`cylinder 1 at ${S.oxy.flow} L/min since ${clock(S.oxy.since).split("· ")[1]}`:"not started"}.</div>
+   <div class="mut" style="margin-top:6px">Facts are from fixed-code records; Nano only wrote the sentences.</div>
+   <button class="btn" onclick="overlay('')">Close</button>`); }
+function porterCard(){ overlay(`<div style="font-size:22px;font-weight:800;line-height:1.3">EVACUATION<br>Sofia, 58 · Altitude illness (brain sign)<br>Near ${trackFacts().cur.n} ${S.down.alt} m<br>${clock(S.now)}<br>Call agency: (code TAB-EBC-7)</div>${qr("evac")}<button class="btn" onclick="overlay('')">Close</button>`); }
+function walkDown(){ const d=S.down; if(d.walking) return; d.walking=true; render();
+  const back=[...S.track].reverse(); let k=1;
+  const t=setInterval(()=>{ d.alt=Math.max(d.target,d.alt-45); S.now+=12; d.eta=Math.max(0,d.eta-12);
+    const nearest=back.reduce((b,p)=>Math.abs(p.alt-d.alt)<Math.abs(b.alt-d.alt)?p:b, back[0]); d.pos=nearest.n;
+    if(nearest.sig>=2 && !S.online){ log("gps","Reached "+nearest.n+" — data works here (learned yesterday)"); setOnline(true,"signal spot "+nearest.n); }
+    if(S.now>=d.next){ d.next=S.now+30; notif(`${ic("bell",15)} <b>30-min re-check: how is ${d.name}?</b><div class="row" style="margin-top:6px"><button class="btn sm g" onclick="recheck('better')">Better</button><button class="btn sm a" onclick="recheck('same')">Same</button><button class="btn sm r" onclick="recheck('worse')">Worse</button></div>`); }
+    if(d.alt<=d.target){ clearInterval(t); d.walking=false; S.code++; log("code","Target altitude reached"); }
+    render(); },500); }
+function recheck(x){ tap(); notif(""); S.code++; log("code","Descent re-check: "+x+(x==="worse"?" → keep going; evacuation priority raised":"")); queue("check",{person:"Sofia",code:"S-re",lls:"–",v:"descent "+x}); render(); }
+
+// ================= WEB =================
+function renderWeb(){
+  $("wtabs").innerHTML=[["plan","map","Plan at home"],["follow","eye","Follow the trip"]].map(([k,i,l])=>`<button class="${S.web===k?"on":""}" onclick="S.web='${k}';render()">${ic(i,14)} ${l}</button>`).join("");
+  $("url").innerHTML = ic("eye",12)+" "+(S.web==="plan" ? "thinairbuddy.web.app/plan" : "thinairbuddy.web.app/follow/TAB-EBC-7");
+  const es=S.viewer==="daughter";
+  $("wright").innerHTML = S.web==="follow"&&S.followers.length?`Viewing as <select onchange="S.viewer=this.value;render()"><option value="daughter" ${es?"selected":""}>Sofia's daughter (ES)</option><option value="agency" ${!es?"selected":""}>Agency office</option></select>`:"";
+  const el=$("wscreen"); el.innerHTML = S.web==="plan" ? wPlan() : wFollow();
+  if(S._lw!==S.web){ S._lw=S.web; enter(el); }
+}
+function wPlan(){
+  return `<div class="grid2"><div><div class="row" style="margin-bottom:8px">${tile("map","t-plan")}<div><h2 style="margin:0">Plan your trip</h2><div class="mut">The chart flags days that break the ascent rule.</div></div></div>${planEditor("web")}</div>
+    <div><div class="card">${hd("qr","t-pair","Send to the phone","scan with the app · no account")}<div class="row">${qr("plan-"+S.plan.map(d=>d.alt).join("-"),92)}<div class="mut">Plan + people + map list go to the phone. Health details are typed on the phone only.</div></div></div>
+    <div class="card">${hd("users","t-check","Who's going","stays on the phone")}${S.people.map(p=>`<div class="row" style="margin:5px 0">${av(p,28)}<div class="mut"><b style="color:var(--ink)">${p.name}</b>, ${p.age} — ${p.note}</div></div>`).join("")}</div>
+    <div class="card">${hd("oxy","t-oxy","Gear","for the oxygen planner")}<div class="mut">2 × oxygen 4 L / 300 bar · pulse oximeter · pressure bag</div></div>
+    <div class="card">${hd("clock","t-night","Overdue alert","for followers")}<div class="mut">Only after <b>36 h</b> without any update — silence is normal above Namche.</div></div></div></div>`;
+}
+function wFollow(){
+  if(!S.followers.length) return `<div class="banner quiet">${tile("eye","")}<div><div class="ti">Nobody follows yet</div><div class="su">On the phone: Pair → Followers (or click story step ②).</div></div></div>`;
+  const es=S.viewer==="daughter", since=(S.now-S.lastSync)/60, ev=S.synced.find(j=>j.kind==="evac"), inc=S.synced.filter(j=>j.kind==="incident"&&j.type!=="medicine").reverse();
+  const ppl=S.people.filter(p=>p.id!=="D").map(p=>{ const j=S.synced.find(x=>x.person===p.name&&x.kind==="evac")||S.synced.find(x=>x.person===p.name&&x.kind==="check"); return {p,j}; });
+  const sum = ev ? (es?`Sofía tuvo síntomas de mal de altura que empeoraron por la noche. A las ${hhmm(ev.at)} empezó a bajar con Dawa hacia Tengboche${S.oxy.inUse!==null?" con oxígeno":""}. La agencia ya tiene la solicitud de evacuación. Próxima actualización cuando haya señal.`
+                        :`Sofia (S, 58): worsening altitude sickness with loss of balance at ${hhmm(ev.at)}; descending with the guide toward Tengboche${S.oxy.inUse!==null?", on oxygen":""}. Evacuation request open.`)
+            : (es?`Todo normal según la última actualización.`:`No issues in the last update.`);
+  const banner = ev ? `<div class="banner evac">${tile("alert","")}<div class="grow"><div class="ti">${es?"Solicitud de evacuación":"Evacuation request"} · ${ev.person}</div><div class="su">score ${ev.lls}/12 · ${ev.why} · ${ev.alt.toLocaleString()} m · ${clock(ev.at)}</div></div>${!es&&S.report==="draft"?`<button class="btn sm" style="background:#fff;color:var(--r)" onclick="reviewReport()">${ic("file",14)} Review draft report</button>`:!es&&S.report==="approved"?`<span class="chipx" style="background:#ffffff30;color:#fff">${ic("ok",12,3)} report approved</span>`:""}</div>`
+    : since>36 ? `<div class="banner over">${tile("clock","")}<div><div class="ti">Overdue: no update for ${Math.round(since)} h</div><div class="su">Call the lodge / start the search procedure.</div></div></div>`
+    : `<div class="banner ${since>6?"quiet":"ok"}">${tile(since>6?"moon":"ok","")}<div><div class="ti">${since>6?"Quiet — no signal up there (normal)":"All fine at the last update"}</div><div class="su">Last update <b>${hm(S.now-S.lastSync)} ago</b> at ${S.lastPos}. Alert only after 36 h.</div></div></div>`;
+  return `<div class="row" style="margin-bottom:10px">${tile("mountain","t-plan")}<div><h2 style="margin:0">EBC · Dawa's group</h2><div class="mut">Everest Base Camp trek · Nov 22 – Dec 3</div></div></div>
+   ${banner}
+   <div class="grid2">
+    <div><div style="display:grid;gap:8px;margin-bottom:10px">${ppl.map(({p,j})=>{ const v=j?(j.kind==="evac"?"go_down":j.v==="no_higher"?"no_higher":"ok"):"none"; return `<div class="pcard">${av({...p,v},40)}<div class="grow"><b>${p.name}</b><div class="mut">${j?clock(j.at):"no check received yet"}</div></div>${j?`<div class="sc" style="color:${{go_down:"var(--r)",no_higher:"#b86e00",ok:"var(--g)"}[v]}">${j.lls}<small>score /12</small></div>`:`<span class="wait">${ic("clock",11,2.6)} waiting for signal</span>`}</div>`; }).join("")}</div>
+      <div class="card flat" style="font-size:12px"><b>Score</b> = Lake Louise altitude-sickness score, 0–12 (3+ with a headache = altitude sickness, 10+ severe).<br><b>Never shown here:</b> medicines, their own words, the raw GPS trail.</div></div>
+    <div class="card">${hd("nav","t-gps","Last position","not the trail")}${followMap()}</div></div>
+   <div class="card">${hd("cloud","t-cloud",es?"Resumen":"Summary",es?"en español, escrito por IA en la nube":"written by cloud AI",'<span class="badge cloud">cloud AI</span>')}<div style="font-size:14px">${sum}</div></div>
+   ${S.reviewed?`<div class="card">${hd("clock","t-cloud","Trip review","reads every check · insight only",'<span class="badge cloud">cloud AI</span>')}${histChart(S.people[0])}<div style="font-size:13px">${review(S.people[0],es?"es":"en")}</div><div class="mut">The fixed rules made every decision.</div></div>`:""}
+   ${inc.length?`<div class="card">${hd("mic","t-log","Incident timeline","medicine entries stay on the phone")}${inc.map(i=>`<div class="ev"><b>${clock(i.at).split("· ")[1]}</b><span>${i.d}</span></div>`).join("")}</div>`:""}
+   ${S.report&&!es?`<div class="card" id="report">${hd("file","t-down","Incident record",S.report==="draft"?"drafted automatically when the evacuation arrived · facts from phone records":`approved by the agency at ${hhmm(S.reportAt)}`,S.report==="draft"?'<span class="badge cloud">auto-draft</span>':'<span class="badge code">approved</span>')}<div style="font-size:12.5px">
+     Person S-01, 58 · Route EBC · Onset: 18:30 score ${eveScore(S.people[0])} → ${hhmm(NIGHT)} score ${S.people[0].hist.at(-1)}, heel-to-toe wobbly (rule: HACE sign, WMS) · Descent started ${hhmm(NIGHT)} · Oxygen ${S.oxy.inUse!==null?S.oxy.flow+" L/min":"none"} · Each line has its original timestamp and the rule that fired.</div><div class="mut" style="margin-top:6px">For the clinic, insurer and Nepal's rescue-documentation rules. An honest record — not a fraud-proof one.</div>
+     ${S.report==="draft"?`<div style="margin-top:8px"><button class="btn sm g" onclick="approveReport()">${ic("ok",14,3)} Approve &amp; share with clinic / insurer</button><button class="btn sm ghost" onclick="toast('Editing opens the record line by line; every line keeps its original timestamp.')">Edit</button><div class="mut" style="margin-top:4px">Nothing is sent until a person at the agency approves it.</div></div>`:""}</div>`:""}
+   <div class="disc">Followers read only. Data arrives only when the phone finds signal.</div>`;
+}
+function reviewReport(){ const w=$('wscreen'); w.scrollTo({top:w.scrollHeight,behavior:"smooth"}); }
+function approveReport(){ S.report="approved"; S.reportAt=S.now; S.code++; log('code','Agency approved the incident report → shared with clinic / insurer (a person decided)'); render(); reviewReport(); }
+function medAnswer(){ S.medAns=false; render(); overlay(`<div class="row" style="margin-bottom:8px">${tile("cloud","t-cloud")}<div><h2 style="margin:0">Medicine question</h2><div class="mut">answered by cloud AI with sources · arrived with the signal</div></div></div>
+  <div class="quote" style="margin-left:0">“Can I take ibuprofen with my blood-pressure pills?”</div>
+  <div class="card flat" style="font-size:14px"><b>Ask a doctor before taking it.</b> Ibuprofen (an NSAID) can raise blood pressure and weaken some blood-pressure medicines; paracetamol is often used instead for headache. <div class="mut" style="margin-top:6px">Sources: drug label (NSAID–antihypertensive interaction) · WMS 2024 on headache at altitude. A headache at altitude can also be altitude sickness — do a check.</div></div>
+  <button class="btn" onclick="overlay('')">OK</button>`); }
+// ================= story (one click per step) =================
+const STORY = [ // [button label, action, what to do / look at, which device changes]
+  ["① Plan at home",()=>{ S.now=-2000; S.web="plan"; S.phone="plan"; setOnline(true); pickRoute("EBC classic"); S.planSrc="route"; },
+    "<b>Sofia's daughter plans the trek on the website.</b> The chart flags days that break the ascent rule (red/amber). Try <b>＋rest</b> on a red or amber day. The same plan reaches the phone by QR.","web"],
+  ["② Pair phone + followers",()=>{ S.phone="pair"; addFollowers(); pairTom(); S.web="follow"; S.lastSync=-360; },
+    "<b>Dawa pairs the phone.</b> The family and the agency can now follow the trip: the website switches to <b>Follow the trip</b>. Tom's phone joins the group offline by QR.","both"],
+  ["③ Trek day (offline)",()=>{ S.phone="today"; if(!S.walked) walkToday(); },
+    "<b>Dawa walks Tengboche → Dingboche with no internet.</b> Watch the phone's map record the track and log the signal at each point. The website only updates where the phone finds data (Pangboche).","phone"],
+  ["④ Check Sofia (Spanish)",()=>{ if(S.walkingToday&&!S.walked){ toast("Wait: the walk is still recording."); return; } if(!S.walked){ S.track.push(...WALK.map(p=>({...p}))); S.walked=true; S.sleepAlt=4410; } S.now=18*60+30; setOnline(false); startCheck("S"); S.listening=true; render(); },
+    "<b>Dawa checks Sofia on the phone.</b> Tap the <b>first Spanish sentence</b> (tired, mild headache), then <b>Steady</b>. The result stays on the phone: the website can't change while she has no signal (see \"waiting to send\").","phone"],
+  ["⑤ Tom checks himself",()=>{ S.now=18*60+40; S.phone="pair"; tomSelfCheck(); },
+    "<b>Tom checks himself on his own phone</b> (drawn as a pop-up). Press <b>Dawa's phone scans this QR</b>. A red/amber self-check always means \"check him in person\".","phone"],
+  [`⑥ Night alarm ${hhmm(NIGHT)}`,()=>{ S.now=NIGHT; const sof=S.people[0]; if(sof.log.at(-1).t<18*60){ sof.hist.push(3); sof.log.push({t:18*60+30,alt:4410,total:3,x:{headache:1,gi:0,fatigue:2,dizziness:0}}); sof.v="no_higher"; sof.last="18:30"; } S.timer={name:"Sofia",id:"S",at:S.now}; render();
+      notif(`<div class="row" style="align-items:flex-start">${tile("moon","t-night")}<div class="grow"><b>Re-check Sofia now · 22:30</b><div class="mut">She was amber at 18:30. Oxygen is lowest during sleep, so it often gets worse at night.</div><div class="mut">${ic("thermo",12)} ${wx("Dingboche")} °C outside — keep her warm.</div><button class="btn sm a" onclick="notif('');startCheck('S');S.listening=true;render()">${ic("check",14)} Check Sofia</button></div></div>`); },
+    "<b>The 4-hour alarm rings on the phone.</b> Tap <b>Check Sofia</b> in the notification, pick the <b>2nd Spanish sentence</b>, then <b>Wobbly</b>, then <b>Start going down</b>.","phone"],
+  ["⑦ Going down",()=>{ if(!S.down){ S.cur=S.people[0]; S.said={lang:"es"}; S.x={headache:2,gi:2,fatigue:2,dizziness:2}; S.tests={gait:"wobbly"}; finish(); startDown(); } else go("down"); },
+    "<b>Going-down mode.</b> On the phone: <b>Start cylinder 1</b>, press <b>Log gauge reading</b> twice (time left switches to her real use), tap a voice note, then <b>Walk down</b>. At Pangboche the phone finds signal and the website updates by itself.","phone"],
+  ["⑧ Signal returns",()=>{ S.web="follow"; setOnline(true,"Pangboche signal spot"); },
+    "<b>Look at the website.</b> The evacuation request and a Spanish summary reached Sofia's daughter. Switch <b>Viewing as</b> to <b>Agency office</b>, then press <b>Review draft report</b> — it was written by itself when the evacuation arrived — and <b>Approve</b>. Followers never see medicines or the GPS trail.","web"],
+];
+function renderStory(){ const D={phone:ic("phone",10,2.6)+" phone",web:ic("laptop",10,2.6)+" web",both:ic("phone",10,2.6)+ic("laptop",10,2.6)+" both"};
+  $("story").innerHTML=STORY.map(([l,,,dv],i)=>`<button class="st ${S.step===i+1?"on":(S.step>i+1?"done":"")}" onclick="runStep(${i})"><span class="num">${S.step>i+1?ic("ok",14,3):i+1}</span>${l.replace(/^\S+\s/,"")}<span class="dv">${D[dv]||""}</span></button>`).join("")+
+  `<div class="alt"><button class="pillbtn" onclick="forgot()">Alt: forgot to plan</button><button class="pillbtn" onclick="location.reload()">${ic("reset",12,2.6)} Reset</button></div>`; }
+const WHERE={phone:["phone","look at the phone"],web:["laptop","look at the website"],both:["eye","both change"]};
+function setHint(html,focus){ S.hint=html; S.hintFocus=focus; flash(focus); }
+function renderHint(){ $("hint").innerHTML=`<img src="${MASCOT}" alt=""><div class="bub">${S.hint?`${S.hint}${S.hintFocus?`<span class="where">${ic(WHERE[S.hintFocus][0],12,2.6)} ${WHERE[S.hintFocus][1]}</span>`:""}`:"<b>Hi! I'm your Thin Air Buddy.</b> I check on everyone up where the air is thin. Click step <b>1</b> to start the story — one click per step, and the device that changes lights up."}</div>`; }
+function runStep(i){ S.step=i+1; notif(""); overlay(""); STORY[i][1](); if(STORY[i][2]) setHint(STORY[i][2],STORY[i][3]); render(); }
+function nextStoryHint(){}
+function forgot(){ S.now=6*60+30; S.plan=[]; S.route=null; S.planSrc=null; S.rechecked=false; setOnline(false); S.phone="plan"; S.step=0;
+  setHint("<b>Alternative: nobody planned, and there is no signal.</b> On the phone: press <b>Fill the days</b> (offline AI fills the table from the text), then tap the <b>No signal</b> pill at the top of the phone: the cloud re-checks the plan, then open the <b>Today</b> tab.","phone"); render(); }
+
+function render(){ renderPhone(); renderWeb(); renderStory(); renderHint();
+  $("cNano").textContent=S.nanoT; $("cCloud").textContent=S.cloud; $("cCode").textContent=S.code; $("cTaps").textContent=S.taps; }
+render(); log("code","Mock loaded. Click the story steps in order, or play freely.");
+</script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="1536" height="1536"><style>
+.head{animation:bob 4.8s ease-in-out infinite;transform-box:view-box;transform-origin:250px 330px}
+.eye{animation:blink 4.8s infinite;transform-box:fill-box;transform-origin:center}
+.earL{animation:earL 4.8s ease-in-out infinite;transform-box:fill-box;transform-origin:100% 50%}
+.earR{animation:earR 4.8s ease-in-out infinite 1.3s;transform-box:fill-box;transform-origin:0% 50%}
+.horn{animation:horn 4.8s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 100%}
+.horn2{animation-delay:.15s}
+.pom{animation:pom 4.8s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 100%}
+.spark{animation:spark 4.8s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-7px) rotate(-1.6deg)}}
+@keyframes blink{0%,44%,50%,100%{transform:scaleY(1)}47%{transform:scaleY(.08)}}
+@keyframes earL{0%,70%,100%{transform:rotate(0)}76%{transform:rotate(14deg)}82%{transform:rotate(-4deg)}88%{transform:rotate(0)}}
+@keyframes earR{0%,70%,100%{transform:rotate(0)}76%{transform:rotate(-14deg)}82%{transform:rotate(4deg)}88%{transform:rotate(0)}}
+@keyframes horn{0%,100%{transform:rotate(0)}50%{transform:rotate(-4deg)}}
+@keyframes pom{0%,100%{transform:translateY(0) scale(1)}45%{transform:translateY(-10px) scale(1.04,.96)}55%{transform:translateY(2px) scale(.96,1.05)}}
+@keyframes spark{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style><defs>
+ <radialGradient id="hdA2" cx="42%" cy="35%" r="75%"><stop offset="0" stop-color="#f4ad54"/><stop offset="1" stop-color="#f2a23c"/></radialGradient>
+ <linearGradient id="nkA2" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f2a23c"/><stop offset="1" stop-color="#f19929"/></linearGradient>
+</defs>
+<rect width="512" height="512" fill="#a9cbb6"/><g transform="translate(-46,-4) scale(1.12)">
+<!-- shoulders + neck rising from the lower-left -->
+<ellipse cx="80" cy="600" rx="250" ry="170" fill="url(#nkA2)"/>
+<path d="M150,620 C150,480 185,410 240,330" fill="none" stroke="url(#nkA2)" stroke-width="150" stroke-linecap="round"/>
+<ellipse cx="170" cy="470" rx="34" ry="28" fill="#4f2f1f"/><ellipse cx="208" cy="400" rx="22" ry="19" fill="#4f2f1f"/><ellipse cx="70" cy="500" rx="34" ry="24" fill="#4f2f1f"/><ellipse cx="200" cy="530" rx="24" ry="20" fill="#4f2f1f"/><g class="head"><g class="horn "><rect x="201" y="76" width="30" height="80" rx="15" fill="#f2a23c"/><circle cx="216" cy="76" r="27" fill="#4f2f1f"/></g><g class="horn horn2"><rect x="293" y="76" width="30" height="80" rx="15" fill="#f2a23c"/><circle cx="308" cy="76" r="27" fill="#4f2f1f"/></g><g class="earL"><ellipse cx="122" cy="174" rx="58" ry="27" fill="#f2a23c" transform="rotate(-22 122 174)"/></g><g class="earR"><ellipse cx="402" cy="174" rx="58" ry="27" fill="#f2a23c" transform="rotate(22 402 174)"/></g><ellipse cx="262" cy="226" rx="128" ry="120" fill="url(#hdA2)"/><ellipse cx="262" cy="294" rx="98" ry="64" fill="#f6c07a"/><ellipse class="eye" cx="212" cy="204" rx="16" ry="21" fill="#4f2f1f"/><ellipse class="eye" cx="312" cy="204" rx="16" ry="21" fill="#4f2f1f"/><path d="M242,300 Q262,318 282,300" fill="none" stroke="#4f2f1f" stroke-width="10" stroke-linecap="round"/></g></g></svg>

@@ -1,0 +1,32 @@
+{
+  "routeName": "Everest Base Camp (classic, 12 days)",
+  "itineraryText": "Day 0 Kathmandu (1,400 m). Day 1 fly to Lukla, walk to Phakding. Day 2 Namche Bazaar. Day 3 rest day in Namche, hike to Everest View Hotel. Day 4 Tengboche. Day 5 Dingboche. Day 6 rest day in Dingboche, hike Nangkartshang. Day 7 Lobuche. Day 8 Gorak Shep and Everest Base Camp. Day 9 Kala Patthar at sunrise, down to Pheriche. Day 10 Namche. Day 11 Lukla.",
+  "days": [
+    { "day": 0,  "place": "Kathmandu",   "sleepAltM": 1400, "maxAltM": 1400, "lat": 27.7172, "lng": 85.3240 },
+    { "day": 1,  "place": "Phakding",    "sleepAltM": 2610, "maxAltM": 2860, "lat": 27.7399, "lng": 86.7128 },
+    { "day": 2,  "place": "Namche Bazaar","sleepAltM": 3440, "maxAltM": 3440, "lat": 27.8048, "lng": 86.7140 },
+    { "day": 3,  "place": "Namche Bazaar","sleepAltM": 3440, "maxAltM": 3880, "lat": 27.8048, "lng": 86.7140 },
+    { "day": 4,  "place": "Tengboche",   "sleepAltM": 3867, "maxAltM": 3867, "lat": 27.8362, "lng": 86.7642 },
+    { "day": 5,  "place": "Dingboche",   "sleepAltM": 4410, "maxAltM": 4410, "lat": 27.8920, "lng": 86.8310 },
+    { "day": 6,  "place": "Dingboche",   "sleepAltM": 4410, "maxAltM": 5083, "lat": 27.8920, "lng": 86.8310 },
+    { "day": 7,  "place": "Lobuche",     "sleepAltM": 4940, "maxAltM": 4940, "lat": 27.9483, "lng": 86.8104 },
+    { "day": 8,  "place": "Gorak Shep",  "sleepAltM": 5164, "maxAltM": 5364, "lat": 27.9806, "lng": 86.8290 },
+    { "day": 9,  "place": "Pheriche",    "sleepAltM": 4371, "maxAltM": 5644, "lat": 27.8950, "lng": 86.8190 },
+    { "day": 10, "place": "Namche Bazaar","sleepAltM": 3440, "maxAltM": 3440, "lat": 27.8048, "lng": 86.7140 },
+    { "day": 11, "place": "Lukla",       "sleepAltM": 2860, "maxAltM": 2860, "lat": 27.6870, "lng": 86.7316 }
+  ],
+  "places": [
+    { "name": "Lukla (airstrip)",            "type": "helipad", "altM": 2860, "lat": 27.6870, "lng": 86.7316, "note": "Airstrip and helicopters" },
+    { "name": "Namche Bazaar",               "type": "signal",  "altM": 3440, "lat": 27.8048, "lng": 86.7140, "note": "Mobile signal in town" },
+    { "name": "Khunde Hospital",             "type": "clinic",  "altM": 3840, "lat": 27.8195, "lng": 86.7110, "note": "Hillary hospital above Namche" },
+    { "name": "Tengboche",                   "type": "lodge",   "altM": 3867, "lat": 27.8362, "lng": 86.7642, "note": "Lodges by the monastery" },
+    { "name": "Pangboche",                   "type": "village", "altM": 3985, "lat": 27.8573, "lng": 86.7946, "note": "Village with lodges" },
+    { "name": "Pheriche HRA aid post",       "type": "clinic",  "altM": 4371, "lat": 27.8950, "lng": 86.8190, "note": "Himalayan Rescue Association aid post (trek season)" },
+    { "name": "Pheriche helipad",            "type": "helipad", "altM": 4371, "lat": 27.8960, "lng": 86.8185, "note": "Landing field next to the aid post" },
+    { "name": "Dingboche",                   "type": "signal",  "altM": 4410, "lat": 27.8920, "lng": 86.8310, "note": "Patchy signal near the upper lodges" },
+    { "name": "Lobuche",                     "type": "lodge",   "altM": 4940, "lat": 27.9483, "lng": 86.8104, "note": "Lodges" },
+    { "name": "Gorak Shep",                  "type": "helipad", "altM": 5164, "lat": 27.9806, "lng": 86.8290, "note": "Helicopter landing on the flat" }
+  ],
+  "source": "Hand-made DEMO pack for the video. Altitudes are commonly published values; coordinates are approximate. ⚠️ Not for real navigation.",
+  "bbox": [86.68, 27.66, 86.88, 28.02]
+}

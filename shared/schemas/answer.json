@@ -1,0 +1,8 @@
+{
+  "type": "object",
+  "properties": {
+    "answer": { "type": "string", "maxLength": 400 },
+    "fromPack": { "type": "boolean" }
+  },
+  "required": ["answer", "fromPack"]
+}

@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+google-services.json
+android/local.properties
+android/.gradle/
+android/build/
+android/app/build/
+.firebase/
+*-debug.log
+test-results/
+playwright-report/
+eval-results/
+web/public/maps/*.pmtiles

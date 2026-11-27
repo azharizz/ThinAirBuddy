@@ -1,0 +1,22 @@
+{
+  "type": "object",
+  "properties": {
+    "routeName": { "type": "string", "maxLength": 80 },
+    "days": {
+      "type": "array", "maxItems": 40,
+      "items": {
+        "type": "object",
+        "properties": {
+          "day": { "type": "integer", "minimum": 0, "maximum": 60 },
+          "place": { "type": "string", "maxLength": 60 },
+          "sleepAltM": { "type": "integer", "minimum": -100, "maximum": 8900 },
+          "maxAltM": { "type": "integer", "minimum": -100, "maximum": 8900 },
+          "lat": { "type": ["number", "null"] },
+          "lng": { "type": ["number", "null"] }
+        },
+        "required": ["day", "place", "sleepAltM", "maxAltM"]
+      }
+    }
+  },
+  "required": ["routeName", "days"]
+}

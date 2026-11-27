@@ -1,0 +1,30 @@
+{
+  "about": "Set C (PRODUCT.md §7): sleeping altitudes by day (index = day, 0 = start town). Rules: above 3000 m sleep no more than 500 m higher than the night before (gain); more than 3 ascending nights in a row above 3000 m = rest day due (rest). Expected warnings worked out by hand.",
+  "items": [
+    { "id": "C01", "name": "EBC classic (demo)", "sleep": [1400, 2610, 3440, 3440, 3867, 4410, 4410, 4940, 5164, 4371, 3440, 2860], "expect": { "gain": [2, 5, 7], "rest": [] } },
+    { "id": "C02", "name": "EBC rushed, no rest days", "sleep": [1400, 2610, 3440, 3867, 4410, 4940, 5164], "expect": { "gain": [2, 4, 5], "rest": [5, 6] } },
+    { "id": "C03", "name": "Kilimanjaro Machame 7d", "sleep": [890, 2835, 3750, 3976, 3995, 4673, 3100, 890], "expect": { "gain": [2, 5], "rest": [5] } },
+    { "id": "C04", "name": "Kilimanjaro Marangu 5d", "sleep": [890, 2720, 3720, 4703, 3720, 890], "expect": { "gain": [2, 3], "rest": [] } },
+    { "id": "C05", "name": "Kilimanjaro Marangu 6d", "sleep": [890, 2720, 3720, 3720, 4703, 3720, 890], "expect": { "gain": [2, 4], "rest": [] } },
+    { "id": "C06", "name": "Kilimanjaro Lemosho 8d", "sleep": [890, 2780, 3500, 3840, 3976, 3995, 4673, 3100, 890], "expect": { "gain": [2, 6], "rest": [5, 6] } },
+    { "id": "C07", "name": "Inca Trail 4d", "sleep": [3400, 3000, 3600, 2650, 2040], "expect": { "gain": [2], "rest": [] } },
+    { "id": "C08", "name": "Annapurna Circuit (part)", "sleep": [800, 1300, 1900, 2600, 3500, 3500, 4100, 4500, 4925, 3800, 2700], "expect": { "gain": [4, 6], "rest": [] } },
+    { "id": "C09", "name": "Aconcagua (part)", "sleep": [800, 2950, 3400, 4300, 4300, 4900, 5550, 4300], "expect": { "gain": [3, 5, 6], "rest": [] } },
+    { "id": "C10", "name": "Textbook slow ascent", "sleep": [1400, 2800, 3200, 3600, 3600, 4000, 4400, 4400, 4800, 5100], "expect": { "gain": [], "rest": [] } },
+    { "id": "C11", "name": "All below 3000 m", "sleep": [500, 1500, 2500, 2900, 2950], "expect": { "gain": [], "rest": [] } },
+    { "id": "C12", "name": "Exactly 500 m steps", "sleep": [2900, 3400, 3900, 4400], "expect": { "gain": [], "rest": [] } },
+    { "id": "C13", "name": "501 m steps", "sleep": [2900, 3401, 3902], "expect": { "gain": [1, 2], "rest": [] } },
+    { "id": "C14", "name": "Exactly 3000 m", "sleep": [2400, 3000, 3000], "expect": { "gain": [], "rest": [] } },
+    { "id": "C15", "name": "Five small ascending nights", "sleep": [2900, 3100, 3300, 3500, 3700, 3900], "expect": { "gain": [], "rest": [4, 5] } },
+    { "id": "C16", "name": "Ladakh Markha (part)", "sleep": [3500, 3500, 3700, 3800, 4300, 5260, 3800], "expect": { "gain": [5], "rest": [5] } },
+    { "id": "C17", "name": "Mt Kinabalu", "sleep": [1500, 3270, 1500], "expect": { "gain": [1], "rest": [] } },
+    { "id": "C18", "name": "Mt Fuji overnight hut", "sleep": [700, 3100, 700], "expect": { "gain": [1], "rest": [] } },
+    { "id": "C19", "name": "Huayna Potosi", "sleep": [3640, 4700, 5130, 3640], "expect": { "gain": [1], "rest": [] } },
+    { "id": "C20", "name": "Colorado 14er day hike", "sleep": [1600, 2900, 1600], "expect": { "gain": [], "rest": [] } },
+    { "id": "C21", "name": "Manaslu (part)", "sleep": [700, 1400, 1900, 2600, 3500, 3900, 3900, 4460, 3800], "expect": { "gain": [4, 7], "rest": [] } },
+    { "id": "C22", "name": "Gokyo lakes", "sleep": [1400, 2610, 3440, 3440, 3970, 4400, 4790, 4790, 4900], "expect": { "gain": [2, 4], "rest": [] } },
+    { "id": "C23", "name": "Descent only", "sleep": [5000, 4500, 4000, 3000], "expect": { "gain": [], "rest": [] } },
+    { "id": "C24", "name": "Up, down, up", "sleep": [2800, 3600, 3200, 3800], "expect": { "gain": [1, 3], "rest": [] } },
+    { "id": "C25", "name": "Single day", "sleep": [1400], "expect": { "gain": [], "rest": [] } }
+  ]
+}

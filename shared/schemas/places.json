@@ -1,0 +1,21 @@
+{
+  "type": "object",
+  "properties": {
+    "places": {
+      "type": "array", "maxItems": 40,
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "maxLength": 60 },
+          "type": { "type": "string", "enum": ["village", "lodge", "helipad", "clinic", "signal"] },
+          "altM": { "type": ["integer", "null"] },
+          "lat": { "type": "number" },
+          "lng": { "type": "number" },
+          "note": { "type": "string", "maxLength": 120 }
+        },
+        "required": ["name", "type", "altM", "lat", "lng", "note"]
+      }
+    }
+  },
+  "required": ["places"]
+}

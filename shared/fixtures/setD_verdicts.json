@@ -1,0 +1,45 @@
+{
+  "about": "Set D (PRODUCT.md §7): golden cases for the rules engine (verdict, guided tests, when to run tests). Same file runs on web (Vitest) and Android (JUnit).",
+  "verdict": [
+    { "id": "V01", "s": [0, 0, 0, 0], "flags": [], "prev": null, "expect": "ok", "rules": ["R-OK"] },
+    { "id": "V02", "s": [1, 1, 1, 0], "flags": [], "prev": null, "expect": "no_higher", "rules": ["R-AMS"] },
+    { "id": "V03", "s": [0, 2, 2, 0], "flags": [], "prev": null, "expect": "ok", "rules": ["R-OK"] },
+    { "id": "V04", "s": [2, 0, 0, 0], "flags": [], "prev": null, "expect": "ok", "rules": ["R-OK"] },
+    { "id": "V05", "s": [3, 3, 3, 3], "flags": [], "prev": null, "expect": "no_higher", "rules": ["R-AMS"] },
+    { "id": "V06", "s": [0, 0, 0, 0], "flags": ["ataxia"], "prev": null, "expect": "go_down", "rules": ["R-HACE"] },
+    { "id": "V07", "s": [0, 0, 0, 0], "flags": ["breathless_rest"], "prev": null, "expect": "go_down", "rules": ["R-HAPE"] },
+    { "id": "V08", "s": [1, 0, 0, 0], "flags": ["confusion", "cough_froth"], "prev": null, "expect": "go_down", "rules": ["R-HACE", "R-HAPE"] },
+    { "id": "V09", "s": [2, 2, 1, 0], "flags": [], "prev": { "total": 4, "ams": true }, "expect": "go_down", "rules": ["R-WORSE"] },
+    { "id": "V10", "s": [2, 1, 1, 0], "flags": [], "prev": { "total": 4, "ams": true }, "expect": "no_higher", "rules": ["R-AMS"] },
+    { "id": "V11", "s": [2, 2, 1, 0], "flags": [], "prev": { "total": 2, "ams": false }, "expect": "no_higher", "rules": ["R-AMS"] },
+    { "id": "V12", "s": [1, 0, 0, 0], "flags": ["worse_after_rest"], "prev": null, "expect": "go_down", "rules": ["R-WORSE"] },
+    { "id": "V13", "s": [0, 0, 0, 0], "flags": ["fast_breathing"], "prev": null, "expect": "go_down", "rules": ["R-HAPE"] },
+    { "id": "V14", "s": [1, 1, 1, 0], "flags": [], "prev": { "total": 6, "ams": true }, "expect": "no_higher", "rules": ["R-AMS"] }
+  ],
+  "tests": [
+    { "id": "T01", "gait": "ok", "breathsPerMin": 20, "observed": [], "expect": [] },
+    { "id": "T02", "gait": "wobbly", "breathsPerMin": null, "observed": [], "expect": ["ataxia"] },
+    { "id": "T03", "gait": "cannot", "breathsPerMin": null, "observed": [], "expect": ["ataxia"] },
+    { "id": "T04", "gait": null, "breathsPerMin": 32, "observed": [], "expect": ["fast_breathing"] },
+    { "id": "T05", "gait": null, "breathsPerMin": 30, "observed": [], "expect": [] },
+    { "id": "T06", "gait": "ok", "breathsPerMin": null, "observed": ["confusion", "blue_lips"], "expect": ["confusion", "blue_lips"] },
+    { "id": "T07", "gait": null, "breathsPerMin": null, "observed": [], "expect": [] }
+  ],
+  "needTests": [
+    { "id": "N01", "s": [0, 0, 0, 0], "hints": [], "codeFlags": [], "expect": false },
+    { "id": "N02", "s": [1, 1, 1, 0], "hints": [], "codeFlags": [], "expect": true },
+    { "id": "N03", "s": [0, 0, 0, 2], "hints": [], "codeFlags": [], "expect": true },
+    { "id": "N04", "s": [0, 0, 2, 0], "hints": [], "codeFlags": [], "expect": true },
+    { "id": "N05", "s": [0, 0, 0, 0], "hints": ["confusion"], "codeFlags": [], "expect": true },
+    { "id": "N06", "s": [2, 2, 2, 0], "hints": [], "codeFlags": ["ataxia"], "expect": false }
+  ],
+  "sms": [
+    { "id": "S01", "evac": { "trip": "t-0123456789abcdef0123", "person": "P2", "verdict": "go_down", "total": 7, "flags": ["ataxia"], "lat": 27.89204, "lng": 86.83102, "at": 1764300000000 }, "expect": "ATG EVAC t-0123456789abcdef0123 P2 GO_DOWN LLS7 ataxia 27.8920,86.8310 0320Z" }
+  ],
+  "descent": [
+    { "id": "E01", "about": "last OK check altitude wins when at least 300 m lower", "currentAltM": 4940, "okAlts": [4410, 3440], "packSleepAlts": [1400, 2610, 3440, 3867, 4410, 4940], "expect": 4410 },
+    { "id": "E02", "about": "no OK check: next pack altitude at least 300 m lower", "currentAltM": 4940, "okAlts": [], "packSleepAlts": [1400, 2610, 3440, 3867, 4410, 4940], "expect": 4410 },
+    { "id": "E03", "about": "OK check too close (<300 m): use next lower pack altitude", "currentAltM": 4410, "okAlts": [4371], "packSleepAlts": [1400, 2610, 3440, 3867, 4410], "expect": 3867 },
+    { "id": "E04", "about": "never more than 1000 m needed: cap at current - 1000 if the only lower place is far below", "currentAltM": 5164, "okAlts": [], "packSleepAlts": [1400, 2610, 5164], "expect": 4164 }
+  ]
+}
