@@ -200,14 +200,8 @@ private fun TodayScreen(trek: TrekApp, go: (String) -> Unit) {
             Ic("ok", 16, Color.White, 3f); Spacer(Modifier.width(8.dp)); T(s.people.mapNotNull { it.nextCheckAt }.minOrNull()?.let { "Night re-check at ${hhmm(it)} · the alarm rings by itself" } ?: "All done for now", 13.5, FontWeight.Black, Color.White) }
     }
     if (s.oxygen.inUse != null && ox != null) CardBox { Row(Modifier.clickable { go("down") }, verticalAlignment = Alignment.CenterVertically) { Tile("oxy", "oxy"); Spacer(Modifier.width(9.dp)); Column(Modifier.weight(1f)) { T("Oxygen", 14, FontWeight.ExtraBold); Mu("time left (fixed maths, approximate)") }; T(hm(ox.totalMin), 22, FontWeight.Black) } }
-    if (s.plan == null && s.people.isEmpty() && s.trail.size < 2) {
-        CardBox { Hd("map", "plan", "Get started", "about 5 minutes, at home, on Wi-Fi")
-            listOf(Triple("Plan the trip", "Pick a route or type the days. Optional: the app also works from GPS.", "plan"), Triple("Add the people with you", "Name, age, language, medicines. Stays on this phone.", "plan"), Triple("Pair phones and family", "Own phones send their checks; family follows on the web.", "pair"))
-                .forEachIndexed { i, (t, sub, to) -> Row(Modifier.fillMaxWidth().padding(top = 7.dp).clip(RoundedCornerShape(16.dp)).background(Soft).clickable { go(to) }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(Color(0xFFEEF1F5)), contentAlignment = Alignment.Center) { T("${i + 1}", 14, FontWeight.ExtraBold, Color(0xFF6B7488)) }
-                    Spacer(Modifier.width(11.dp)); Column(Modifier.weight(1f)) { T(t, 14, FontWeight.ExtraBold); Mu(sub) }; Ic("chev", 18, Mut) } } }
-        Disc("Everything on this screen works in airplane mode."); return
-    }
+    if (s.checks.isEmpty() && s.trail.size < 2) GetStarted(trek, go)
+    if (s.plan == null && s.people.isEmpty() && s.trail.size < 2) { Disc("Everything on this screen works in airplane mode."); return }
     Section("Today's story")
     val steps = timeline(trek)
     val tileOf = mapOf("morning" to ("check" to "check"), "walk" to ("nav" to "gps"), "evening" to ("users" to "check"), "night" to ("moon" to "night"), "tomorrow" to ("cal" to "plan"))
@@ -707,3 +701,31 @@ private fun AnswerScreen(trek: TrekApp, id: String, go: (String) -> Unit) {
 
 /** After arrival the next check is tomorrow morning; before it, this evening. */
 private fun nextWhen(trek: TrekApp, at: Long): String = trek.facts().arrivedAt.let { a -> if (a != null && at >= a) "tomorrow morning, before walking higher" else "this evening, after you arrive" }
+
+/** Setup before the trip, as a checklist that ticks itself: plan, people, phones, offline map. Gone once all is done or the trip starts. */
+@Composable private fun GetStarted(trek: TrekApp, go: (String) -> Unit) {
+    if (trek.v < 0 || Maps.version < 0) return // redraw on state and map changes
+    val ctx = LocalContext.current; val s = trek.state; val p = s.plan
+    val start = p?.let { trek.routes.lookup(it.startPlace) }
+    val pts = (listOfNotNull(start?.lat?.let { la -> start.lng?.let { la to it } }) + (p?.days ?: emptyList()).filter { it.lat != null && it.lng != null }.map { it.lat!! to it.lng!! })
+    val area = if (p != null) Maps.areaFor(pts) else null
+    val saved = area != null && Maps.isSaved(ctx, area); val dl = area?.let { Maps.progress[it.file] }
+    val own = s.people.filter { it.device == "companion" }; val mb = area?.let { "%.1f MB".format(it.bytes / 1e6) } ?: ""
+    data class St(val icon: String, val t: String, val sub: String, val done: Boolean, val to: String? = null)
+    val steps = listOf(
+        St("map", "Plan the trip", p?.let { "${it.route ?: "Own plan"} · ${it.days.size} days" } ?: "Pick a route or type the days. Optional: the app also works from GPS.", p != null, "plan"),
+        St("users", "Add the people with you", if (s.people.isNotEmpty()) s.people.joinToString(", ") { it.name.substringBefore(' ') } else "Name, age, language, medicines. Stays on this phone.", s.people.isNotEmpty(), "plan"),
+        St("link", "Pair phones and family", if (s.people.isEmpty()) "Own phones send their checks; family follows on the web." else if (own.isEmpty()) "Nobody has an own phone. Family can follow any time from Pair." else "${own.count { it.paired }} of ${own.size} own phones paired", s.people.isNotEmpty() && own.all { it.paired }, "pair"),
+        if (p == null) St("down", "Offline map", "Checked after the plan: the map for its area, to keep on this phone.", false)
+        else if (area == null) St("down", "Offline map", "No map file for this area. With no signal the app draws its own map from your GPS track.", true)
+        else if (saved) St("down", "Offline map saved", "This area ($mb) works with no signal.", true)
+        else St("down", "Offline map", if (trek.isOnline()) "This plan's area: $mb. Save it now, on Wi-Fi." else "This plan's area: $mb. Needs signal to download.", false))
+    val left = steps.count { !it.done }
+    if (left == 0 && s.people.isNotEmpty()) return
+    CardBox { Hd("map", "plan", "Get started", if (left > 0) "$left of ${steps.size} left · at home, on Wi-Fi" else "all set")
+        steps.forEachIndexed { i, st -> Row(Modifier.fillMaxWidth().padding(top = 7.dp).clip(RoundedCornerShape(16.dp)).background(Soft).clickable(enabled = st.to != null) { st.to?.let(go) }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(if (st.done) G2 else Color(0xFFEEF1F5)), contentAlignment = Alignment.Center) { if (st.done) Ic("ok", 17, GInk, 2.6f) else T("${i + 1}", 14, FontWeight.ExtraBold, Color(0xFF6B7488)) }
+            Spacer(Modifier.width(11.dp)); Column(Modifier.weight(1f)) { T(st.t, 14, FontWeight.ExtraBold); Mu(st.sub) }
+            if (st.icon == "down" && area != null && !saved) SmallBtn(dl?.let { "$it%" } ?: "Download", enabled = dl == null && trek.isOnline()) { Maps.start(ctx, area) { ok -> if (!ok) android.widget.Toast.makeText(ctx, "Download failed. Try again on Wi-Fi.", android.widget.Toast.LENGTH_SHORT).show() } }
+            else if (st.to != null) Ic("chev", 18, Mut) } } }
+}
