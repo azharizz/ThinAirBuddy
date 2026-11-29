@@ -67,4 +67,12 @@ class V3Test {
         val d = descentInfo(t, 3867, name)!!; assertEquals("Deboche", d.name); assertEquals(200, d.upMin); assertEquals(120, d.estDownMin)
         assertEquals("Pangboche", f.signal?.name); assertEquals(90, f.signal?.downMin)
     }
+
+    @Test fun learnedPlacesFillOfflineAfterTheBundledList() {
+        assertEquals(null, routes.lookup("Huaraz"))
+        routes.learn("Huaraz", 3051, -9.526, -77.529)
+        assertEquals(3051, routes.lookup("huaraz (rest)")?.altM)
+        assertEquals(3440, routes.lookup("Namche Bazaar")?.altM) // the bundled list still wins
+        routes.forgetLearned(); assertEquals(null, routes.lookup("Huaraz"))
+    }
 }

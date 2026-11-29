@@ -17,6 +17,7 @@ class TrekApp(
     private val file: File?, val now: () -> Long = System::currentTimeMillis, val help: List<Pair<String, Geo>> = emptyList(),
 ) {
     var state: State = runCatching { stateOf(Json.parseToJsonElement(file!!.readText()).jsonObject) }.getOrDefault(State()); private set
+    init { routes.forgetLearned(); state.places.forEach { (k, g) -> if (g.lat != null && g.lng != null) routes.learn(k, g.altM, g.lat, g.lng) } }
     var online: Boolean? = null; private set
     var deviceStatus = "unknown"; private set
     var pos: TrackPt? = null; private set
@@ -69,11 +70,69 @@ class TrekApp(
     // ---------- plan (F1, F3, F14) ----------
     fun setPlan(p: Plan?) { set { it.copy(plan = p, suggestion = null) }; queueTrip() }
     fun pickRoute(name: String) = setPlan(routes.plan(name, now(), state.plan?.startDate))
-    fun editDay(i: Int, d: PlanDay) = state.plan?.let { p ->
-        // A new place name gets its own position from the offline list (or none): never the old place's position.
+    fun editDay(i: Int, d: PlanDay, src: String = "manual") = state.plan?.let { p ->
+        // A new place name gets its own position (and altitude, if still empty) from the offline list: never the old place's.
         val old = p.days.getOrNull(i)
-        val fixed = if (old != null && old.place != d.place && d.lat == old.lat && d.lng == old.lng) routes.lookup(d.place).let { g -> d.copy(lat = g?.lat, lng = g?.lng) } else d
-        setPlan(p.copy(days = p.days.mapIndexed { k, x -> if (k == i) fixed.copy(src = "manual") else x }, editedAt = now())) }
+        val fixed = if (old != null && old.place != d.place && d.lat == old.lat && d.lng == old.lng) routes.lookup(d.place).let { g -> d.copy(lat = g?.lat, lng = g?.lng, altM = if (d.altM == null && old.altM == null) g?.altM else d.altM) } else d
+        setPlan(p.copy(days = p.days.mapIndexed { k, x -> if (k == i) fixed.copy(src = src) else x }, editedAt = now())) }
+
+    // ---------- places anywhere in the world (Open-Meteo search + elevation grid); mirrors web/src/features/app.ts ----------
+    private fun learn(name: String, altM: Int?, lat: Double, lng: Double) {
+        routes.learn(name, altM, lat, lng)
+        set { it.copy(places = it.places + (name.replace(Regex("\\s*\\(.*\\)"), "").trim().lowercase() to Geo(altM, lat, lng))) }
+    }
+    /** The point a search should be near: the closest earlier place with a position, else the start, else here. i = -1: the start. */
+    fun nearFor(i: Int): Pair<Double, Double>? {
+        val p = state.plan
+        if (p != null && i >= 0) for (k in i - 1 downTo 0) { val d = p.days[k]; if (d.lat != null && d.lng != null) return d.lat to d.lng }
+        p?.let { routes.lookup(it.startPlace) }?.let { g -> if (g.lat != null && g.lng != null) return g.lat to g.lng }
+        if (p != null && i < 0) p.days.firstOrNull { it.lat != null && it.lng != null }?.let { return it.lat!! to it.lng!! }
+        return pos?.let { it.lat to it.lng }
+    }
+    private val searchCache = java.util.concurrent.ConcurrentHashMap<String, List<org.altitudetrekguard.ports.GeoHit>>()
+    /** Matches for a typed name, nearest to the trip first. Empty offline or on error. */
+    suspend fun findPlaces(q: String, near: Pair<Double, Double>?): List<org.altitudetrekguard.ports.GeoHit> {
+        val key = q.trim().lowercase(); val geo = adapters.geo
+        if (key.length < 2 || geo == null || !isOnline()) return emptyList()
+        val hits = searchCache[key] ?: runCatching { geo.search(q.trim(), "en") }.getOrNull()?.also { searchCache[key] = it } ?: return emptyList()
+        return if (near == null) hits else hits.sortedBy { haversineM(it.lat, it.lng, near.first, near.second) }
+    }
+    /** The guide picked a match: name, position and altitude together (the altitude stays editable). i = -1: the start. */
+    fun pickPlace(i: Int, h: org.altitudetrekguard.ports.GeoHit) {
+        learn(h.name, h.altM, h.lat, h.lng)
+        val p = state.plan ?: return
+        if (i < 0) { setPlan(p.copy(startPlace = h.name, startAltM = h.altM ?: p.startAltM, editedAt = now())); return }
+        val d = p.days[i]; val rest = if (Regex("\\(rest\\)", RegexOption.IGNORE_CASE).containsMatchIn(d.place)) " (rest)" else ""
+        editDay(i, d.copy(place = h.name + rest, lat = h.lat, lng = h.lng, altM = h.altM ?: d.altM), "lookup")
+    }
+    /** A map pin: the position, plus the ground altitude there if the day has none yet (marked "from the map"). */
+    suspend fun setDayPosition(i: Int, lat: Double, lng: Double): Int? {
+        val d0 = state.plan?.days?.getOrNull(i) ?: return null
+        editDay(i, d0.copy(lat = lat, lng = lng))
+        val geo = adapters.geo
+        if (d0.altM != null || geo == null || !isOnline()) return null
+        val alt = runCatching { geo.elevation(listOf(lat to lng)).firstOrNull() }.getOrNull() ?: return null
+        val d = state.plan?.days?.getOrNull(i)?.takeIf { it.lat == lat } ?: return null
+        editDay(i, d.copy(altM = alt), "map")
+        if (d.place.isNotBlank()) learn(d.place, alt, lat, lng)
+        return alt
+    }
+    /** Days the offline list doesn't know: looked up online (nearest match to the day before, within 300 km). */
+    private suspend fun lookUpUnknownDays(days: List<PlanDay>): List<PlanDay> {
+        if (adapters.geo == null || !isOnline()) return days
+        val out = mutableListOf<PlanDay>(); var near = nearFor(0)
+        for (d in days) {
+            var day = d; val prev = out.lastOrNull()
+            if (Regex("\\(rest\\)", RegexOption.IGNORE_CASE).containsMatchIn(d.place) && prev?.lat != null) day = d.copy(lat = prev.lat, lng = prev.lng, altM = d.altM ?: prev.altM)
+            else if (d.lat == null && d.place.isNotBlank()) {
+                val h = findPlaces(d.place.replace(Regex("\\s*\\(.*\\)"), ""), near).firstOrNull()
+                if (h != null && (near == null || haversineM(h.lat, h.lng, near.first, near.second) < 300_000)) { day = d.copy(lat = h.lat, lng = h.lng, altM = h.altM ?: d.altM); learn(h.name, h.altM, h.lat, h.lng) }
+            }
+            if (day.lat != null && day.lng != null) near = day.lat!! to day.lng!!
+            out += day
+        }
+        return out
+    }
     fun addRest(i: Int) = state.plan?.let { p -> setPlan(p.copy(days = addRestAfter(p.days, i), editedAt = now())) }
     fun delDay(i: Int) = state.plan?.let { p -> setPlan(p.copy(days = p.days.filterIndexed { k, _ -> k != i }, editedAt = now())) }
     /** AI fill: cloud with signal (PREFER_IN_CLOUD), Nano offline. AI only names places; altitudes come from the offline gazetteer. */
@@ -84,7 +143,7 @@ class TrekApp(
         val items = r.data!!["days"]!!.jsonArray.map { it.jsonObject }
         if (items.isEmpty()) return false to "empty"
         val src = if (r.source == "cloud") "ai_cloud" else "ai_device"
-        val days = routes.daysFromNames(items.map { (it.s("place") ?: "") to (it.b("rest") == true) }, src)
+        val days = lookUpUnknownDays(routes.daysFromNames(items.map { (it.s("place") ?: "") to (it.b("rest") == true) }, src))
         val start = state.plan?.let { it.startPlace to it.startAltM } ?: ((placeHere() ?: "Start") to (altNow() ?: 1400))
         setPlan(Plan(state.plan?.kind ?: "A", null, start.first, start.second, days, state.plan?.startDate, now()))
         return true to r.source
@@ -285,12 +344,14 @@ class TrekApp(
         pos = p
         set { s -> val last = s.trail.lastOrNull()
             if (last == null || haversineM(last.lat, last.lng, p.lat, p.lng) >= 25 || p.t - last.t >= 120_000) s.copy(trail = (s.trail + p).takeLast(20_000)) else s }
+        // Tonight's place has no altitude in the plan: the measured sleeping altitude fills it.
+        planTodayIndex()?.let { i -> val d = state.plan!!.days[i]; if (d.altM == null) { val f = facts(); if (f.arrivedAt != null && f.curAltM != null) editDay(i, d.copy(altM = f.curAltM), "gps") } }
         return true
     }
     suspend fun checkDevice(): String { deviceStatus = adapters.inference.onDeviceStatus(); changed(); return deviceStatus }
     fun setForceOffline(v: Boolean) { set { it.copy(forceOffline = v) }; if (v) online = false }
     fun setShareNames(v: Boolean) { set { s -> s.copy(shareNames = v, jobs = if (v) s.jobs else s.jobs.map { j -> if (j.state == "sent" || j.data == null) j else j.copy(data = JsonObject(j.data.mapValues { (k, x) -> if (k == "name" || k == "age") JsonNull else x })) }) }; queueTrip() }
-    fun reset() = set { State(tripId = "t-" + hex(20), groupCode = "TAB-" + hex(4).uppercase()) }
+    fun reset() = set { routes.forgetLearned(); State(tripId = "t-" + hex(20), groupCode = "TAB-" + hex(4).uppercase()) }
 }
 
 private fun verdictWords(v: String) = when (v) { "ok" -> "OK to continue"; "no_higher" -> "don't go higher, rest"; else -> "go down now" }

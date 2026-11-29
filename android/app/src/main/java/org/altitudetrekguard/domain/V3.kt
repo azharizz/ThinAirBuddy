@@ -26,9 +26,14 @@ class Routes(json: JsonObject) {
     val named: List<Pair<String, Geo>> = gaz.filter { it.value.lat != null }.map { (k, v) -> k.split(' ').joinToString(" ") { w -> w.replaceFirstChar(Char::uppercase) } to v }
     fun names() = routes.keys.toList()
     /** "Namche Bazaar (rest)" -> namche. Unknown -> null (never invented). */
+    /** Places found online on this phone (place search / map pin), kept for offline use: exact name match only. */
+    private val learned = java.util.concurrent.ConcurrentHashMap<String, Geo>()
+    fun placeKey(name: String) = normalize(name.replace(Regex("\\(.*?\\)"), ""))
+    fun learn(name: String, altM: Int?, lat: Double, lng: Double) { val k = placeKey(name); if (k.isNotEmpty()) learned[k] = Geo(altM, lat, lng) }
+    fun forgetLearned() = learned.clear()
     fun lookup(name: String): Geo? {
-        val n = normalize(name.replace(Regex("\\(.*?\\)"), ""))
-        val k = gaz.keys.sortedByDescending { it.length }.firstOrNull { n == it || n.contains(it) } ?: return null
+        val n = placeKey(name); if (n.isEmpty()) return null
+        val k = gaz.keys.sortedByDescending { it.length }.firstOrNull { n == it || n.contains(it) } ?: return learned[n]
         return gaz[k]
     }
     fun plan(name: String, now: Long, startDate: String? = null): Plan {

@@ -334,26 +334,33 @@ private fun PlanScreen(app: AtgApp, go: (String) -> Unit) {
             Column(Modifier.weight(1f).padding(horizontal = 2.dp).then(if (on) Modifier.shadow(2.dp, RoundedCornerShape(11.dp)) else Modifier).clip(RoundedCornerShape(11.dp)).background(if (on) Color.White else Color.Transparent).clickable { sel = k }.padding(vertical = 7.dp, horizontal = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Ic(trek.routes.kindIcon[k] ?: "map", 20, if (on) Ink else Mut); Spacer(Modifier.height(2.dp)); T(v.first, 11.5, FontWeight.ExtraBold, if (on) Ink else Mut, align = TextAlign.Center) } }
     }
-    Mu(trek.routes.kinds[kind]!!.second + (p?.let { " Start: ${it.startPlace}, ${km(it.startAltM)} m." } ?: ""), 12, Modifier.padding(start = 2.dp, bottom = 6.dp))
+    Mu(trek.routes.kinds[kind]!!.second, 12, Modifier.padding(start = 2.dp, bottom = 6.dp))
+    var pickDay by remember { mutableStateOf<Int?>(null) }
+    pickDay?.let { i -> PickDialog(trek, i) { pickDay = null } }
     FlowRow(Modifier.padding(bottom = 4.dp)) { trek.routes.kinds[kind]!!.third.forEach { n -> val on = p?.route == n
         T(n, 12, FontWeight.ExtraBold, if (on) Color.White else Ink, Modifier.padding(end = 4.dp, bottom = 5.dp).clip(RoundedCornerShape(50)).border(1.5.dp, if (on) Navy else Line, RoundedCornerShape(50)).background(if (on) Navy else Color.White).clickable { trek.pickRoute(n) }.padding(horizontal = 11.dp, vertical = 5.dp)) } }
     if (p != null) {
         val w = planWarnings(p.days, p.startAltM, trek.rules)
         var sd by remember(p.startDate) { mutableStateOf(p.startDate ?: "") }
         CardBox { PlanChart(p, w)
+            val startSearch = rememberPlaceSearch(trek) { trek.nearFor(-1) }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Field(p.startPlace, "Start place (night before day 1)", Modifier.weight(1.4f)) { v -> trek.setPlan(p.copy(startPlace = v, startAltM = trek.routes.lookup(v)?.altM ?: p.startAltM, editedAt = trek.now())) }
+                Field(p.startPlace, "Start place (night before day 1)", Modifier.weight(1.4f)) { v -> startSearch.type(v); trek.setPlan(p.copy(startPlace = v, startAltM = trek.routes.lookup(v)?.altM ?: p.startAltM, editedAt = trek.now())) }
                 Field(p.startAltM.toString(), "Start alt. (m)", Modifier.weight(1f)) { v -> trek.setPlan(p.copy(startAltM = v.toIntOrNull() ?: 0, editedAt = trek.now())) } }
+            Matches(startSearch) { trek.pickPlace(-1, it) }
+            if (p.startPlace.isNotBlank() && trek.routes.lookup(p.startPlace) == null) T("Unknown here: ${if (trek.isOnline()) "pick a match from the list, or " else ""}check the start altitude yourself.", 11, c = AInk, m = Modifier.padding(top = 2.dp))
             Field(sd, "First night (start date, YYYY-MM-DD)") { v -> sd = v; if (v.isEmpty() || Regex("\\d{4}-\\d{2}-\\d{2}").matches(v)) trek.setPlan(p.copy(startDate = v.ifEmpty { null }, editedAt = trek.now())) }
             Mu("The start date tells followers where you should be each night (\"overdue\" after ${trek.rules.overdueHours} h of silence).", 11) }
     }
     CardBox { (p?.days ?: emptyList()).forEachIndexed { i, d ->
+        val search = rememberPlaceSearch(trek, i) { trek.nearFor(i) }
         Row(verticalAlignment = Alignment.CenterVertically) { T("D${i + 1}", 11, FontWeight.ExtraBold, Mut, Modifier.width(26.dp))
-            Small(d.place, "place", Modifier.weight(1f)) { trek.editDay(i, d.copy(place = it)) }; Spacer(Modifier.width(4.dp))
+            Small(d.place, "place", Modifier.weight(1f)) { search.type(it); trek.editDay(i, d.copy(place = it)) }; Spacer(Modifier.width(4.dp))
             Small(d.altM?.toString() ?: "", "m?", Modifier.width(64.dp), need = d.altM == null, end = true) { trek.editDay(i, d.copy(altM = it.toIntOrNull())) }
-            Spacer(Modifier.width(4.dp)); Badge(when (d.src) { "ai_device" -> "device"; "ai_cloud" -> "cloud"; "route" -> "route"; else -> "manual" }, short = true)
-            Ic("pin", 14, if (d.lat != null) GInk else Color(0xFF8A93A6), m = Modifier.padding(start = 4.dp))
+            Spacer(Modifier.width(4.dp)); Badge(when (d.src) { "ai_device" -> "device"; "ai_cloud" -> "cloud"; "route", "lookup", "map", "gps" -> d.src; else -> "manual" }, short = true)
+            Ic("pin", 16, if (d.lat != null) GInk else Color(0xFF8A93A6), m = Modifier.padding(start = 2.dp).clip(RoundedCornerShape(6.dp)).clickable { pickDay = i }.padding(3.dp))
             Column(horizontalAlignment = Alignment.CenterHorizontally) { T("+rest", 11, FontWeight.ExtraBold, Mut, Modifier.clickable { trek.addRest(i) }.padding(4.dp)); Ic("x", 13, Mut, 2.6f, Modifier.clickable { trek.delDay(i) }.padding(2.dp)) } }
+        Matches(search) { trek.pickPlace(i, it) }
         planWarnings(p!!.days, p.startAltM, trek.rules)[i]?.let { x -> Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(start = 26.dp, bottom = 4.dp)) {
             Ic(if (x.lvl == "r") "stop" else if (x.lvl == "i") "cable" else "alert", 12, if (x.lvl == "r") RInk else if (x.lvl == "a") AInk else Mut, m = Modifier.padding(top = 2.dp)); Spacer(Modifier.width(4.dp)); T(x.msg, 11.5, c = if (x.lvl == "r") RInk else if (x.lvl == "a") AInk else Mut) } } }
         if (p == null || p.days.isEmpty()) Mu("No days yet. Pick a route above, add days by hand, or fill them from text.", 12, Modifier.padding(6.dp))
@@ -728,4 +735,46 @@ private fun nextWhen(trek: TrekApp, at: Long): String = trek.facts().arrivedAt.l
             Spacer(Modifier.width(11.dp)); Column(Modifier.weight(1f)) { T(st.t, 14, FontWeight.ExtraBold); Mu(st.sub) }
             if (st.icon == "down" && area != null && !saved) SmallBtn(dl?.let { "$it%" } ?: "Download", enabled = dl == null && trek.isOnline()) { Maps.start(ctx, area) { ok -> if (!ok) android.widget.Toast.makeText(ctx, "Download failed. Try again on Wi-Fi.", android.widget.Toast.LENGTH_SHORT).show() } }
             else if (st.to != null) Ic("chev", 18, Mut) } } }
+}
+
+/** Live place matches for a typed name (with signal), like the web's PlaceField. */
+private class PlaceSearch { var q by mutableStateOf(""); var hits by mutableStateOf<List<org.altitudetrekguard.ports.GeoHit>>(emptyList()); var from by mutableStateOf<Pair<Double, Double>?>(null)
+    fun type(v: String) { q = v } fun clear() { q = ""; hits = emptyList() } }
+@Composable private fun rememberPlaceSearch(trek: TrekApp, key: Any = Unit, near: () -> Pair<Double, Double>?): PlaceSearch {
+    val ps = remember(key) { PlaceSearch() }
+    LaunchedEffect(ps.q) {
+        val q = ps.q.replace(Regex("\\s*\\(.*\\)"), "").trim()
+        if (q.length < 3 || !trek.isOnline()) { ps.hits = emptyList(); return@LaunchedEffect }
+        delay(450); val n = near(); ps.hits = trek.findPlaces(q, n).take(6); ps.from = n
+    }
+    return ps
+}
+@Composable private fun Matches(ps: PlaceSearch, onPick: (org.altitudetrekguard.ports.GeoHit) -> Unit) {
+    if (ps.hits.isEmpty() || ps.q.isBlank()) return
+    Column(Modifier.padding(top = 4.dp, bottom = 6.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).border(1.dp, Line, RoundedCornerShape(12.dp)).background(Color.White).padding(4.dp)) {
+        ps.hits.forEach { h -> Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { onPick(h); ps.clear() }.padding(horizontal = 8.dp, vertical = 7.dp)) {
+            T(h.name + (h.altM?.let { " · %,d m".format(it) } ?: ""), 13.5, FontWeight.ExtraBold)
+            Mu(h.region + (ps.from?.let { f -> " · %,d km from the trip".format(Math.round(haversineM(h.lat, h.lng, f.first, f.second) / 1000)) } ?: ""), 11.5) } }
+        Mu("Places: GeoNames via Open-Meteo · altitude from the elevation grid", 10, Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
+    }
+}
+/** Tap the map where a day's night is (OpenStreetMap, needs signal): the position, plus the ground altitude if the day has none. */
+@Composable private fun PickDialog(trek: TrekApp, i: Int, close: () -> Unit) {
+    val d = trek.state.plan?.days?.getOrNull(i) ?: return close()
+    val ctx = LocalContext.current; val scope = rememberCoroutineScope()
+    var at by remember { mutableStateOf(d.lat?.let { la -> d.lng?.let { la to it } }) }
+    val center = at ?: trek.nearFor(i) ?: (28.0 to 86.0)
+    androidx.compose.ui.window.Dialog(onDismissRequest = close) {
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color.White).padding(14.dp)) {
+            Hd("pin", "plan", "Where is ${d.place.ifBlank { "day ${i + 1}" }}?", "tap the map where you sleep · © OpenStreetMap")
+            if (trek.isOnline()) PickMap(center, at) { la, lo -> at = la to lo }
+            else Mu("The map needs signal. You can still type the altitude; the position can wait.", 12, Modifier.padding(vertical = 10.dp))
+            BtnRow {
+                SmallBtn("Set position", icon = "ok", enabled = at != null && trek.isOnline()) { val q = at!!; close(); scope.launch {
+                    val alt = trek.setDayPosition(i, q.first, q.second)
+                    android.widget.Toast.makeText(ctx, if (alt != null) "Position set. Altitude from the map: %,d m. Check it.".format(alt) else "Position set.", android.widget.Toast.LENGTH_SHORT).show() } }
+                if (d.lat != null) SmallBtn("Clear position", ghost = true) { trek.editDay(i, d.copy(lat = null, lng = null)); close() }
+                SmallBtn("Cancel", ghost = true) { close() } }
+        }
+    }
 }

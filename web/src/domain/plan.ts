@@ -5,7 +5,8 @@ import routesData from '../../../shared/routes/routes.json';
 import { normalize, type Rules } from './engine';
 
 export type Kind = 'A' | 'B' | 'C';
-export type DaySrc = 'route' | 'manual' | 'ai_device' | 'ai_cloud';
+/** Where a day's place data came from: route template, typed, AI, place search, map pin, or GPS on arrival. */
+export type DaySrc = 'route' | 'manual' | 'ai_device' | 'ai_cloud' | 'lookup' | 'map' | 'gps';
 /** One night of the plan. visit=true: a day visit (cable car), not a sleeping altitude. */
 export type PlanDay = { place: string; altM: number | null; visit?: boolean; src: DaySrc; lat?: number | null; lng?: number | null };
 export type Plan = { kind: Kind; route: string | null; start: { place: string; altM: number }; days: PlanDay[]; startDate: string | null; editedAt: number };
@@ -16,13 +17,20 @@ export const ROUTES = routesData.routes as Record<string, { kind: Kind; start: {
 export const KINDS = routesData.kinds as Record<Kind, { label: string; icon: string; hint: string; routes: string[] }>;
 const GAZ = routesData.gazetteer as Record<string, (number | null)[]>;
 
-/** Offline gazetteer lookup: "Namche Bazaar (rest)" -> namche. Unknown -> null (never invented). */
+/** Places found online on this phone (place search / map pin), kept for offline use: exact name match only. */
+const LEARNED: Record<string, [number | null, number, number]> = {};
+export const placeKey = (name: string) => normalize(name.replace(/\(.*?\)/g, ''));
+export function learnPlace(name: string, altM: number | null, lat: number, lng: number) { const k = placeKey(name); if (k) LEARNED[k] = [altM, lat, lng]; }
+export function forgetLearned() { for (const k of Object.keys(LEARNED)) delete LEARNED[k]; }
+
+/** Offline lookup: the bundled gazetteer, then places learned on this phone. "Namche Bazaar (rest)" -> namche. Unknown -> null (never invented). */
 export function lookupPlace(name: string): { altM: number | null; lat: number | null; lng: number | null } | null {
-  const n = normalize(name.replace(/\(.*?\)/g, ''));
+  const n = placeKey(name);
+  if (!n) return null;
   const key = Object.keys(GAZ).sort((a, b) => b.length - a.length).find(k => n === k || n.includes(k));
-  if (!key) return null;
-  const [altM, lat, lng] = GAZ[key];
-  return { altM, lat, lng };
+  if (key) { const [altM, lat, lng] = GAZ[key]; return { altM, lat, lng }; }
+  const l = LEARNED[n];
+  return l ? { altM: l[0], lat: l[1], lng: l[2] } : null;
 }
 
 export function routePlan(name: string, now = Date.now(), startDate: string | null = null): Plan {

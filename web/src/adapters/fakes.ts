@@ -1,5 +1,5 @@
 // Test fakes for every port. Also used by the "demo" build when no Firebase config is present.
-import type { ConnectivityPort, InferencePort, InferenceRequest, InferenceResult, StoragePort, SyncPort } from '../ports';
+import type { GeoHit, GeoPort, ConnectivityPort, InferencePort, InferenceRequest, InferenceResult, StoragePort, SyncPort } from '../ports';
 
 export class FakeInference implements InferencePort {
   calls: InferenceRequest[] = [];
@@ -30,4 +30,11 @@ export class MemoryStorage implements StoragePort {
   m = new Map<string, unknown>();
   load<T>(k: string) { return this.m.get(k) as T | undefined; }
   save(k: string, v: unknown) { this.m.set(k, v); }
+}
+
+/** Place search for tests: a fixed list, matched by name. */
+export class FakeGeo implements GeoPort {
+  constructor(public places: GeoHit[] = []) {}
+  async search(q: string) { return this.places.filter(p => p.name.toLowerCase().startsWith(q.toLowerCase())); }
+  async elevation(pts: { lat: number; lng: number }[]) { return pts.map(p => this.places.find(x => Math.abs(x.lat - p.lat) < 1e-3 && Math.abs(x.lng - p.lng) < 1e-3)?.altM ?? 3000); }
 }

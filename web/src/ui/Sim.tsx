@@ -81,7 +81,7 @@ export function Sim() {
         <B on={() => sim.jumpTo(app, 21)}>21:00</B><B on={() => sim.untilNextAlarm(app)}>Until next alarm</B></div>
       <div className="sim-row"><B on={() => { sim.realTime(app); toast('Back to real time: the simulated future was removed.'); }} dis={!off}>Back to real time</B></div></section>
 
-    <section className="ph"><h4><Ic n="thermo" s={13} /> Night low <em>now {app.tempNow() ?? '—'} °C</em></h4>
+    <section className="ph"><h4><Ic n="thermo" s={13} /> Night low <em>tonight {app.tempNow() ?? '—'} °C</em></h4>
       <div className="sim-row"><input type="range" min={-25} max={10} value={low} onChange={e => setLow(+e.target.value)} onPointerUp={() => sim.setNightLow(app, low)} onKeyUp={() => sim.setNightLow(app, low)} /><b>{low} °C</b></div></section>
 
     <div className="sim-stage ph"><b>C</b><div>Someone feels unwell<span>their words or taps start a check; oxygen if needed</span></div></div>

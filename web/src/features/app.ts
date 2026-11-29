@@ -6,10 +6,10 @@ import demoPack from '../../../shared/demo/ebc-pack.json';
 import { descentTarget, haversineM, isMedicineQuestion, nearest, smsEncode, type Flag, type Place, type Rules, type Scores, type Tests, type Verdict } from '../domain/engine';
 import { lastCheckText, type LastCheck } from '../domain/history';
 import { oxygenPlan, type GaugeRead, type Oxygen } from '../domain/oxygen';
-import { addRestAfter, daysFromNames, lookupPlace, planWarnings, routePlan, type Plan, type PlanDay } from '../domain/plan';
+import { addRestAfter, daysFromNames, forgetLearned, learnPlace, lookupPlace, planWarnings, routePlan, type DaySrc, type Plan, type PlanDay } from '../domain/plan';
 import { descentInfo, factsText, placeName, trackFacts, type Named, type TrackPt } from '../domain/track';
 import type { Lang } from '../domain/templates';
-import type { Adapters } from '../ports';
+import type { Adapters, GeoHit } from '../ports';
 import { analyzeWords, finishCheck, type CheckOutcome, type Source, type WordsResult } from './check';
 import { createInferenceRouter, type RunLog } from './inferenceRouter';
 import { flush, type Answer, type Job } from './outbox';
@@ -37,6 +37,8 @@ export type State = {
   suggestion: Suggestion | null; recheckedAt: number; weather: Weather | null; reviews: Record<string, { text: string; at: number; n: number }>;
   summaries: Record<string, number>; report: Report | null; snoozed: Record<string, number>; shareNames: boolean; companion: Companion | null;
   logs: RunLog[]; online: boolean | null; forceOffline: boolean; deviceStatus: string; pos: Pos | null; lastSync: number | null; lastSyncPlace: string | null;
+  /** Places found online on this phone (name -> altitude, lat, lng), so they work offline later. */
+  places: Record<string, [number | null, number, number]>;
 };
 
 const hex = (n: number) => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => b.toString(16).padStart(2, '0')).join('').slice(0, n);
@@ -47,7 +49,7 @@ const fresh = (): State => ({
   tripId: `t-${hex(20)}`, groupCode: `TAB-${hex(4).toUpperCase()}`, plan: null, people: [], checks: [], trail: [], jobs: [], answers: [],
   oxygen: NO_OXY, descent: null, events: [], followers: [], suggestion: null, recheckedAt: 0, weather: null, reviews: {}, summaries: {},
   report: null, snoozed: {}, shareNames: false, companion: null, logs: [], online: null, forceOffline: false, deviceStatus: 'unknown',
-  pos: null, lastSync: null, lastSyncPlace: null,
+  pos: null, lastSync: null, lastSyncPlace: null, places: {},
 });
 const VERDICT_WORDS: Record<string, string> = { ok: 'OK to continue', no_higher: "don't go higher, rest", go_down: 'go down now' };
 const hhmmLocal = (t: number) => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -64,6 +66,7 @@ export function createApp(adapters: Adapters, rules: Rules = defaults, prompts?:
   const saved = adapters.storage.load<Partial<State>>('state3');
   let state: State = { ...fresh(), ...(saved ?? {}), logs: [], online: null };
   if (!saved) adapters.storage.save('state3', state);
+  forgetLearned(); for (const [k, [a, la, lo]] of Object.entries(state.places)) learnPlace(k, a, la, lo);
   const subs = new Set<() => void>();
   const get = () => state;
   const set = (f: (s: State) => State) => {
@@ -117,11 +120,75 @@ export function createApp(adapters: Adapters, rules: Rules = defaults, prompts?:
   // ---------- plan (F1, F3, F14) ----------
   function setPlan(plan: Plan | null) { set(s => ({ ...s, plan, suggestion: null })); queueTrip(); }
   const pickRoute = (name: string) => setPlan(routePlan(name, now(), state.plan?.startDate ?? null));
-  function editDay(i: number, patch: Partial<PlanDay>) {
-    // A new place name gets its own position from the offline list (or none): never the old place's position.
-    if (patch.place != null && !('lat' in patch)) { const g = lookupPlace(patch.place); patch = { ...patch, lat: g?.lat ?? null, lng: g?.lng ?? null }; }
-    const p = state.plan!; const days = p.days.map((d, k) => k === i ? { ...d, ...patch, src: 'manual' as const } : d);
+  function editDay(i: number, patch: Partial<PlanDay>, src: DaySrc = 'manual') {
+    // A new place name gets its own position (and altitude, if still empty) from the offline list: never the old place's.
+    if (patch.place != null && !('lat' in patch)) {
+      const g = lookupPlace(patch.place), d = state.plan!.days[i];
+      patch = { ...patch, lat: g?.lat ?? null, lng: g?.lng ?? null, ...(g?.altM != null && d.altM == null && !('altM' in patch) ? { altM: g.altM } : {}) };
+    }
+    const p = state.plan!; const days = p.days.map((d, k) => k === i ? { ...d, ...patch, src } : d);
     setPlan({ ...p, days, editedAt: now() });
+  }
+  // ---------- places anywhere in the world (Open-Meteo search + elevation grid) ----------
+  const learn = (name: string, altM: number | null, lat: number, lng: number) => {
+    learnPlace(name, altM, lat, lng);
+    set(s => ({ ...s, places: { ...s.places, [name.replace(/\s*\(.*\)/, '').trim().toLowerCase()]: [altM, lat, lng] } }));
+  };
+  /** The point a search should be near: the closest earlier place with a position, else the start, else here. */
+  function nearFor(i: number | 'start'): { lat: number; lng: number } | null {
+    const p = state.plan;
+    if (p && i !== 'start') for (let k = i - 1; k >= 0; k--) { const d = p.days[k]; if (d.lat != null && d.lng != null) return { lat: d.lat, lng: d.lng }; }
+    const st = p ? lookupPlace(p.start.place) : null;
+    if (st?.lat != null && st.lng != null) return { lat: st.lat, lng: st.lng };
+    if (p && i === 'start') { const d = p.days.find(x => x.lat != null && x.lng != null); if (d) return { lat: d.lat!, lng: d.lng! }; }
+    return state.pos ? { lat: state.pos.lat, lng: state.pos.lng } : null;
+  }
+  const searchCache = new Map<string, GeoHit[]>();
+  /** Matches for a typed name, nearest to the trip first (same-name places elsewhere sort last). [] offline or on error. */
+  async function findPlaces(q: string, near: { lat: number; lng: number } | null): Promise<GeoHit[]> {
+    const key = q.trim().toLowerCase(); if (key.length < 2 || !adapters.geo || !isOnline()) return [];
+    let hits = searchCache.get(key);
+    if (!hits) { try { hits = await adapters.geo.search(q.trim(), 'en'); searchCache.set(key, hits); } catch { return []; } }
+    return near ? [...hits].sort((a, b) => haversineM(a, near) - haversineM(b, near)) : hits;
+  }
+  /** The guide picked a match: name, position and altitude together (the altitude stays editable). */
+  function pickPlace(i: number | 'start', h: GeoHit) {
+    learn(h.name, h.altM, h.lat, h.lng);
+    if (i === 'start') { if (state.plan) setStart({ place: h.name, altM: h.altM ?? state.plan.start.altM }); return; }
+    const keepRest = /\(rest\)/i.test(state.plan!.days[i].place) ? ' (rest)' : '';
+    editDay(i, { place: h.name + keepRest, lat: h.lat, lng: h.lng, ...(h.altM != null ? { altM: h.altM } : {}) }, 'lookup');
+  }
+  /** A map pin: the position, plus the ground altitude there if the day has none yet (marked "from the map"). */
+  async function setDayPosition(i: number, lat: number, lng: number): Promise<number | null> {
+    editDay(i, { lat, lng });
+    const d = state.plan!.days[i];
+    if (d.altM != null || !adapters.geo || !isOnline()) return null;
+    try {
+      const [alt] = await adapters.geo.elevation([{ lat, lng }]);
+      if (alt == null || state.plan?.days[i]?.lat !== lat) return null;
+      editDay(i, { altM: alt }, 'map');
+      if (d.place.trim()) learn(d.place, alt, lat, lng);
+      return alt;
+    } catch { return null; }
+  }
+  /** Days the offline list doesn't know: looked up online (nearest match to the day before), so they get a position and the grid altitude. */
+  async function lookUpUnknownDays(days: PlanDay[]): Promise<PlanDay[]> {
+    if (!adapters.geo || !isOnline()) return days;
+    const out: PlanDay[] = [];
+    let near = nearFor(0);
+    for (const d of days) {
+      let day = d;
+      const rest = /\(rest\)/i.test(d.place), prev = out[out.length - 1];
+      if (rest && prev && prev.lat != null) day = { ...d, lat: prev.lat, lng: prev.lng, altM: d.altM ?? prev.altM };
+      else if (d.lat == null && d.place.trim()) {
+        const h = (await findPlaces(d.place.replace(/\s*\(.*\)/, ''), near))[0];
+        // a same-name place on another continent is not a trek stop: only accept a match within 300 km of the trip
+        if (h && (!near || haversineM(h, near) < 300_000)) { day = { ...d, lat: h.lat, lng: h.lng, altM: h.altM ?? d.altM }; learn(h.name, h.altM, h.lat, h.lng); }
+      }
+      if (day.lat != null && day.lng != null) near = { lat: day.lat, lng: day.lng };
+      out.push(day);
+    }
+    return out;
   }
   const addRest = (i: number) => { const p = state.plan!; setPlan({ ...p, days: addRestAfter(p.days, i), editedAt: now() }); };
   const delDay = (i: number) => { const p = state.plan!; setPlan({ ...p, days: p.days.filter((_, k) => k !== i), editedAt: now() }); };
@@ -139,7 +206,7 @@ export function createApp(adapters: Adapters, rules: Rules = defaults, prompts?:
     if (!r.data!.days.length) return { ok: false, unknown: 0, why: 'empty' };
     const src = r.source === 'cloud' ? 'ai_cloud' : 'ai_device';
     // Altitudes: the offline gazetteer first; a cloud altitude only for places the gazetteer doesn't know. Nano's numbers are never used.
-    const days = daysFromNames(r.data!.days, src);
+    const days = await lookUpUnknownDays(daysFromNames(r.data!.days, src));
     const startAlt = state.plan?.start ?? { place: placeHere() ?? 'Start', altM: altNow() ?? 1400 };
     setPlan({ kind: state.plan?.kind ?? 'A', route: null, start: startAlt, days, startDate: state.plan?.startDate ?? null, editedAt: now() });
     return { ok: true, source: r.source, unknown: days.filter(d => d.altM == null).length, n: days.length };
@@ -440,6 +507,9 @@ export function createApp(adapters: Adapters, rules: Rules = defaults, prompts?:
       const far = !last || Math.hypot((p.lat - last.lat) * 111_000, (p.lng - last.lng) * 111_000 * Math.cos(p.lat * Math.PI / 180)) >= 25;
       return { ...s, pos: p, trail: far || p.at - last.t >= 120_000 ? [...s.trail, pt].slice(-20_000) : s.trail };
     });
+    // Tonight's place has no altitude in the plan (typed without one, unknown offline): the measured sleeping altitude fills it.
+    const i = planTodayIndex();
+    if (i != null && state.plan!.days[i].altM == null) { const f = facts(); if (f.arrivedAt && f.curAltM != null) editDay(i, { altM: f.curAltM }, 'gps'); }
     return true;
   }
   function tempNow(): number | null {
@@ -465,6 +535,7 @@ export function createApp(adapters: Adapters, rules: Rules = defaults, prompts?:
   const replace = (f: (s: State) => State) => set(f);
 
   return {
+    findPlaces, pickPlace, setDayPosition, nearFor,
     get, subscribe, rules, router, adapters, now, isOnline, facts, named, help: () => HELP, checksOf, latest, lastCheck, altNow, planToday, planTodayIndex, placeHere, usablePos, tempNow,
     setPlan, pickRoute, editDay, addRest, delDay, addDay, setStartDate, setStart, fillPlan, applySuggestion, dismissSuggestion,
     addPerson, updatePerson, removePerson, words, finish, askMedicine, isMedQ, markAnswerRead, evacSms,

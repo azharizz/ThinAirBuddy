@@ -20,3 +20,10 @@ interface SyncPort {
     suspend fun list(collection: String): List<Map<String, Any?>> = emptyList()
 }
 interface ConnectivityPort { suspend fun check(): Boolean }
+/** A place found by name: altitude from the elevation grid at that point (not the gazetteer's own number). */
+data class GeoHit(val name: String, val region: String, val lat: Double, val lng: Double, val altM: Int?)
+/** Place search and ground altitude (Open-Meteo: no key; only public place names / points are sent). */
+interface GeoPort {
+    suspend fun search(q: String, lang: String): List<GeoHit>
+    suspend fun elevation(pts: List<Pair<Double, Double>>): List<Int?>
+}

@@ -28,6 +28,8 @@ data class State(
     val descent: Descent? = null, val descentEndedAt: Long? = null, val events: List<Event> = emptyList(), val followerLangs: List<String> = emptyList(), val suggestion: Suggestion? = null,
     val recheckedAt: Long = 0, val summaries: Map<String, Long> = emptyMap(), val reviewed: Map<String, Int> = emptyMap(), val reviews: Map<String, String> = emptyMap(),
     val report: String? = null, val shareNames: Boolean = false, val lastSync: Long? = null, val lastSyncPlace: String? = null, val forceOffline: Boolean = false,
+    /** Places found online on this phone (name -> altitude, lat, lng), so they work offline later. */
+    val places: Map<String, Geo> = emptyMap(),
 )
 
 private fun JsonObject.dd(k: String) = (this[k] as? JsonPrimitive)?.doubleOrNull
@@ -66,6 +68,7 @@ fun State.toJson(): JsonObject = buildJsonObject {
     suggestion?.let { sg -> put("suggestion", buildJsonObject { put("note", sg.note); put("items", arr(sg.items) { x -> buildJsonObject { put("day", x.day); put("action", x.action); n("altM", x.altM); put("reason", x.reason) } }) }) }
     put("recheckedAt", recheckedAt); put("summaries", JsonObject(summaries.mapValues { JsonPrimitive(it.value) })); put("reviewed", JsonObject(reviewed.mapValues { JsonPrimitive(it.value) }))
     put("reviews", JsonObject(reviews.mapValues { JsonPrimitive(it.value) })); str("report", report); put("shareNames", shareNames); n("lastSync", lastSync); str("lastSyncPlace", lastSyncPlace); put("forceOffline", forceOffline)
+    put("places", JsonObject(places.mapValues { (_, g) -> buildJsonArray { add(g.altM); add(g.lat); add(g.lng) } }))
 }
 
 fun stateOf(o: JsonObject): State = State(
@@ -88,6 +91,7 @@ fun stateOf(o: JsonObject): State = State(
     recheckedAt = o.ll("recheckedAt") ?: 0, summaries = o.obj("summaries")?.mapValues { it.value.jsonPrimitive.long } ?: emptyMap(),
     reviewed = o.obj("reviewed")?.mapValues { it.value.jsonPrimitive.int } ?: emptyMap(), reviews = o.obj("reviews")?.mapValues { it.value.jsonPrimitive.content } ?: emptyMap(),
     report = o.s("report"), shareNames = o.b("shareNames") == true, lastSync = o.ll("lastSync"), lastSyncPlace = o.s("lastSyncPlace"), forceOffline = o.b("forceOffline") == true,
+    places = o.obj("places")?.mapValues { (_, v) -> val a = v.jsonArray; Geo(a[0].jsonPrimitive.intOrNull, a[1].jsonPrimitive.doubleOrNull, a[2].jsonPrimitive.doubleOrNull) } ?: emptyMap(),
 )
 
 /** JsonElement -> plain Kotlin values for Firestore. */

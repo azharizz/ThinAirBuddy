@@ -74,7 +74,7 @@ export function Hd({ n, c, title, sub, right }: { n: string; c: string; title: R
 export function Badge({ source, short }: { source?: string | null; short?: boolean }) {
   if (!source) return null;
   const cls = source === 'device' ? 'dev' : source === 'cloud' ? 'cloud' : 'code';
-  const label: Record<string, string> = { device: short ? 'AI' : 'on-device AI', cloud: short ? 'cloud' : 'cloud AI', code: 'fixed code', form: 'tap form', template: 'fixed text', route: 'route', manual: 'typed' };
+  const label: Record<string, string> = { device: short ? 'AI' : 'on-device AI', cloud: short ? 'cloud' : 'cloud AI', code: 'fixed code', form: 'tap form', template: 'fixed text', route: 'route', manual: 'typed', lookup: 'place search', map: 'map: check it', gps: 'GPS' };
   return <span className={`badge ${cls}`}>{label[source] ?? source}</span>;
 }
 

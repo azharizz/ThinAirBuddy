@@ -5,6 +5,8 @@ import { KINDS, lookupPlace, planWarnings, type Kind } from '../domain/plan';
 import type { Lang } from '../domain/templates';
 import { encodePlan } from '../features/pairing';
 import { MapGuard, PlanChart } from './charts';
+import type { GeoHit } from '../ports';
+import { haversineM } from '../domain/engine';
 import { Av, Badge, go, Hd, Ic, Qr, sheet, toast, useApp, useGps, useSpeech } from './kit';
 import { areaFor, deleteArea, downloadArea, isSaved, mapSource, onMapsChange } from '../features/maps';
 
@@ -35,14 +37,15 @@ export function Plan({ wide, focus }: { wide?: boolean; focus?: string }) {
     if (!r.ok) toast(r.why === 'queued' ? 'Reading a photo needs signal. Type or say the days instead.' : r.why === 'empty' ? 'No itinerary found in that photo. Try a sharper one, or type the days.' : 'Could not read that photo. Type the days instead.');
     else toast(`Cloud AI read the photo: ${r.n ?? 'the'} days filled. Check them: ${r.unknown ? `${r.unknown} place(s) need an altitude.` : 'altitudes from the offline list.'}`);
   }
-  const src = (d: { src: string }) => d.src === 'ai_device' ? <Badge source="device" short={!wide} /> : d.src === 'ai_cloud' ? <Badge source="cloud" short={!wide} /> : <Badge source={d.src === 'route' ? 'route' : 'manual'} />;
+  const src = (d: { src: string }) => d.src === 'ai_device' ? <Badge source="device" short={!wide} /> : d.src === 'ai_cloud' ? <Badge source="cloud" short={!wide} /> : <Badge source={['route', 'lookup', 'map', 'gps'].includes(d.src) ? d.src : 'manual'} />;
   const editor = <>
     <div className="seg">{(Object.keys(KINDS) as Kind[]).map(k => <button key={k} className={kind === k ? 'on' : ''} onClick={() => setSel(k)}><span className="e"><Ic n={KINDS[k].icon} s={20} /></span>{KINDS[k].label}</button>)}</div>
     <div className="mut" style={{ fontSize: 12, margin: '2px 2px 6px' }}>{KINDS[kind].hint}</div>
     <div className="chips">{KINDS[kind].routes.map(n => <button key={n} className={p?.route === n ? 'on' : ''} onClick={() => app.pickRoute(n)}>{n}</button>)}</div>
     {p && <div className="card" style={{ padding: '10px 10px 8px' }}><PlanChart start={p.start.altM} days={p.days} w={w} wide={wide} />
       <div className="grid-2" style={{ marginTop: 6 }}>
-        <div><label className="fl">Start place (the night before day 1)</label><input className="f" value={p.start.place} placeholder="e.g. Lukla" onChange={e => { const g = lookupPlace(e.target.value); app.setStart({ place: e.target.value, altM: g?.altM ?? p.start.altM }); }} /></div>
+        <div><label className="fl">Start place (the night before day 1)</label><PlaceField className="f" value={p.start.place} placeholder="e.g. Lukla" near={() => app.nearFor('start')} onText={v => { const g = lookupPlace(v); app.setStart({ place: v, altM: g?.altM ?? p.start.altM }); }} onPick={h => app.pickPlace('start', h)} aria="Start place" />
+          {p.start.place.trim() && !lookupPlace(p.start.place) && <div className="wtxt a" style={{ fontSize: 11, marginTop: 3 }}>Unknown here: {online ? 'pick a match from the list, or ' : ''}check the start altitude yourself.</div>}</div>
         <div><label className="fl">Start altitude (m)</label><input className="f" type="number" value={p.start.altM} onChange={e => app.setStart({ ...p.start, altM: parseInt(e.target.value) || 0 })} /></div>
         <div><label className="fl">First night (start date)</label><input className="f" type="date" value={p.startDate ?? ''} onChange={e => app.setStartDate(e.target.value || null)} /></div>
         <div className="mut" style={{ fontSize: 11, alignSelf: 'end', paddingBottom: 8 }}>Known places fill their altitude by themselves.</div>
@@ -51,7 +54,7 @@ export function Plan({ wide, focus }: { wide?: boolean; focus?: string }) {
     </div>}
     <div className="card" style={{ padding: '6px 8px 8px' }}><table className="pe"><tbody>{(p?.days ?? []).map((d, i) => <FragmentRow key={i}>
       <tr><td className="mut">D{i + 1}</td>
-        <td><input value={d.place} onChange={e => app.editDay(i, { place: e.target.value })} aria-label={`Day ${i + 1} place`} /></td>
+        <td><PlaceField value={d.place} near={() => app.nearFor(i)} onText={v => app.editDay(i, { place: v })} onPick={h => app.pickPlace(i, h)} aria={`Day ${i + 1} place`} /></td>
         <td><input className={`alt ${d.altM ? '' : 'need'}`} value={d.altM ?? ''} placeholder="m?" inputMode="numeric" onChange={e => app.editDay(i, { altM: parseInt(e.target.value) || null })} aria-label={`Day ${i + 1} sleeping altitude`} /></td>
         <td><button className="pinb" title={d.lat != null ? 'Has a map position: arrival and weather work for this place. Tap to change it.' : 'No map position: arrival is detected by time only, no weather. Tap to pick it on the map.'} style={{ color: d.lat != null ? 'var(--g-ink)' : '#8a93a6' }} onClick={() => pickOnMap(app, i)}><Ic n="pin" s={13} w={2.4} />{d.lat == null && <span>pick</span>}</button>{src(d)}</td>
         <td><button className="x" title="add a rest day after this day" onClick={() => app.addRest(i)}><Ic n="plus" s={11} w={3} />rest</button><button className="x" title="remove this day" onClick={() => app.delDay(i)}><Ic n="x" s={12} w={2.6} /></button></td></tr>
@@ -169,7 +172,7 @@ function pickOnMap(app: ReturnType<typeof useApp>[0], i: number) {
       <RealMapLazy source={src} trail={[]} height={320} pick={{ at, center, onPick: q => { at = q; } }} /></Suspense></MapGuard>
       : <div className="mut">The map needs signal (or this area saved). You can still type the altitude; the position can wait.</div>}
     <div className="row" style={{ gap: 6, marginTop: 8 }}>
-      <button className="btn sm" disabled={!src} onClick={() => { if (at) { app.editDay(i, { lat: at.lat, lng: at.lng }); toast(`Position set for ${d.place || `day ${i + 1}`}.`); } sheet(null); }}><Ic n="ok" s={14} /> Use this spot</button>
+      <button className="btn sm" disabled={!src} onClick={() => { if (at) { const q = at; void app.setDayPosition(i, q.lat, q.lng).then(alt => toast(alt != null ? `Position set. Altitude from the map: ${alt.toLocaleString('en')} m. Check it.` : `Position set for ${d.place || `day ${i + 1}`}.`)); } sheet(null); }}><Ic n="ok" s={14} /> Use this spot</button>
       {d.lat != null && <button className="btn sm ghost" onClick={() => { app.editDay(i, { lat: null, lng: null }); sheet(null); }}>Clear position</button>}
       <button className="btn sm ghost" onClick={() => sheet(null)}>Cancel</button></div></div>);
 }
@@ -181,4 +184,29 @@ async function shrink(f: File): Promise<{ mime: string; data: string }> {
   const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
   c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
   return { mime: 'image/jpeg', data: c.toDataURL('image/jpeg', 0.85).split(',')[1] };
+}
+
+/** A place name with live matches (with signal): "Huaraz · Ancash, Peru · 3,051 m". Picking one fills name, position and
+ *  altitude together; typing freely still works, and names this phone already knows fill offline. */
+function PlaceField({ value, onText, onPick, near, aria, className, placeholder }: {
+  value: string; onText: (v: string) => void; onPick: (h: GeoHit) => void; near: () => { lat: number; lng: number } | null; aria: string; className?: string; placeholder?: string;
+}) {
+  const [app] = useApp();
+  const [hits, setHits] = useState<GeoHit[]>([]), [busy, setBusy] = useState(false), [open, setOpen] = useState(false), [from, setFrom] = useState<{ lat: number; lng: number } | null>(null);
+  useEffect(() => {
+    const q = value.replace(/\s*\(.*\)/, '').trim();
+    if (!open || q.length < 3 || !app.isOnline()) { setHits([]); return; }
+    let gone = false;
+    const t = setTimeout(async () => { setBusy(true); const n = near(); const r = await app.findPlaces(q, n); if (!gone) { setFrom(n); setHits(r.slice(0, 6)); setBusy(false); } }, 450);
+    return () => { gone = true; clearTimeout(t); };
+  }, [value, open]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <span className="plf">
+    <input className={className} value={value} placeholder={placeholder} aria-label={aria} autoComplete="off" onChange={e => { onText(e.target.value); setOpen(true); }}
+      onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)} onKeyDown={e => { if (e.key === 'Escape') setOpen(false); }} />
+    {open && (hits.length > 0 || busy) && <div className="plf-list" role="listbox">
+      {busy && !hits.length ? <div className="mut" style={{ padding: '6px 8px' }}>Searching places…</div>
+        : hits.map(h => <button key={`${h.lat},${h.lng}`} role="option" onMouseDown={e => { e.preventDefault(); onPick(h); setOpen(false); setHits([]); }}>
+          <b>{h.name}</b>{h.altM != null ? ` · ${h.altM.toLocaleString('en')} m` : ''}<div className="mut" style={{ fontSize: 11.5 }}>{h.region}{from ? ` · ${Math.round(haversineM(h, from) / 1000).toLocaleString('en')} km from the trip` : ''}</div></button>)}
+      <div className="plf-src">Places: GeoNames via Open-Meteo · altitude from the elevation grid</div></div>}
+  </span>;
 }

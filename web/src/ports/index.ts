@@ -23,9 +23,17 @@ export interface SyncPort {
 export interface ConnectivityPort { check(): Promise<boolean> }
 export interface StoragePort { load<T>(key: string): T | undefined; save(key: string, value: unknown): void }
 
+/** A place found by name: altitude from the elevation grid at that point (not the gazetteer's own number). */
+export type GeoHit = { name: string; region: string; lat: number; lng: number; altM: number | null };
+/** Place search and ground altitude (Open-Meteo: no key; only public place names / points are sent). */
+export interface GeoPort {
+  search(q: string, lang: string): Promise<GeoHit[]>;
+  elevation(pts: { lat: number; lng: number }[]): Promise<(number | null)[]>;
+}
+
 export type Env = 'prod' | 'test' | 'demo';
 export type Adapters = {
-  inference: InferencePort; sync: SyncPort; connectivity: ConnectivityPort; storage: StoragePort; env: Env;
+  inference: InferencePort; sync: SyncPort; connectivity: ConnectivityPort; storage: StoragePort; env: Env; geo?: GeoPort;
   /** Starts the on-device model download; must run from a user gesture. */
   prepareDevice?: () => Promise<string>;
 };

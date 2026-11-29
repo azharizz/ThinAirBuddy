@@ -178,3 +178,21 @@ object Barometer : SensorEventListener {
 @SuppressLint("MissingPermission")
 fun Gps.allowed(ctx: Context) = ctx.checkSelfPermission(android.Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
     ctx.checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
+/** Pick mode: OpenStreetMap's own map (it has place names to find the spot by); a tap sets the point. */
+@Composable
+fun PickMap(center: Pair<Double, Double>, at: Pair<Double, Double>?, onPick: (Double, Double) -> Unit) {
+    val ctx = LocalContext.current
+    remember { MapLibre.getInstance(ctx) }
+    val view = remember { MapView(ctx, org.maplibre.android.maps.MapLibreMapOptions.createFromAttributes(ctx).textureMode(true)).apply { onCreate(null); onStart(); onResume() } }
+    DisposableEffect(Unit) { onDispose { view.onPause(); view.onStop(); view.onDestroy() } }
+    LaunchedEffect(Unit) { view.getMapAsync { m -> m.uiSettings.isRotateGesturesEnabled = false; m.uiSettings.isTiltGesturesEnabled = false
+        m.setStyle(Style.Builder().fromJson(Maps.styleJson(ctx, "osm"))) { st ->
+            val pt = { la: Double, lo: Double -> FeatureCollection.fromFeatures(listOf(Feature.fromGeometry(Point.fromLngLat(lo, la)))) }
+            st.addSource(GeoJsonSource("pick", at?.let { pt(it.first, it.second) } ?: FeatureCollection.fromFeatures(emptyList())))
+            st.addLayer(CircleLayer("pick", "pick").withProperties(circleColor("#2f6fd6"), circleRadius(9f), circleStrokeColor("#ffffff"), circleStrokeWidth(3f)))
+            m.moveCamera(CameraUpdateFactory.newLatLngZoom(LatLng(center.first, center.second), if (at != null) 13.0 else 11.0))
+            m.addOnMapClickListener { ll -> st.getSourceAs<GeoJsonSource>("pick")?.setGeoJson(pt(ll.latitude, ll.longitude)); onPick(Math.round(ll.latitude * 1e5) / 1e5, Math.round(ll.longitude * 1e5) / 1e5); true }
+        } } }
+    AndroidView({ view }, Modifier.fillMaxWidth().height(320.dp).clip(RoundedCornerShape(14.dp)))
+}

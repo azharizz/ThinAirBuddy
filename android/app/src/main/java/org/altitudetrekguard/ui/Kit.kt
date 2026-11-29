@@ -103,7 +103,7 @@ internal val TILE = mapOf(
 @Composable internal fun Badge(source: String?, short: Boolean = false) {
     if (source == null) return
     val (bg, fg, icon) = when (source) { "device" -> Triple(G2, GInk, "phone"); "cloud" -> Triple(Cloud2, CloudInk, "cloud"); else -> Triple(Code2, Code, "code") }
-    val l = mapOf("device" to (if (short) "AI" else "on-device AI"), "cloud" to (if (short) "cloud" else "cloud AI"), "code" to "fixed code", "form" to "tap form", "template" to "fixed text", "route" to "route", "manual" to "typed")[source] ?: source
+    val l = mapOf("device" to (if (short) "AI" else "on-device AI"), "cloud" to (if (short) "cloud" else "cloud AI"), "code" to "fixed code", "form" to "tap form", "template" to "fixed text", "route" to "route", "manual" to "typed", "lookup" to (if (short) "search" else "place search"), "map" to "map: check", "gps" to "GPS")[source] ?: source
     Row(Modifier.clip(RoundedCornerShape(50)).background(bg).padding(start = 6.dp, end = 7.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         Ic(icon, 10, fg, 2.8f); Spacer(Modifier.width(3.dp)); T(l, 10, FontWeight.ExtraBold, fg) }
 }
