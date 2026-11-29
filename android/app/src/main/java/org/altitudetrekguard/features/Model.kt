@@ -25,7 +25,7 @@ data class Answer(val id: String, val question: String, val answer: String, val 
 data class State(
     val tripId: String = "", val groupCode: String = "", val plan: Plan? = null, val people: List<Person> = emptyList(), val checks: List<CheckRec> = emptyList(),
     val trail: List<TrackPt> = emptyList(), val jobs: List<Job> = emptyList(), val answers: List<Answer> = emptyList(), val oxygen: Oxygen = Oxygen(),
-    val descent: Descent? = null, val events: List<Event> = emptyList(), val followerLangs: List<String> = emptyList(), val suggestion: Suggestion? = null,
+    val descent: Descent? = null, val descentEndedAt: Long? = null, val events: List<Event> = emptyList(), val followerLangs: List<String> = emptyList(), val suggestion: Suggestion? = null,
     val recheckedAt: Long = 0, val summaries: Map<String, Long> = emptyMap(), val reviewed: Map<String, Int> = emptyMap(), val reviews: Map<String, String> = emptyMap(),
     val report: String? = null, val shareNames: Boolean = false, val lastSync: Long? = null, val lastSyncPlace: String? = null, val forceOffline: Boolean = false,
 )

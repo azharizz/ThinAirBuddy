@@ -194,7 +194,7 @@ fun trackFacts(trail: List<TrackPt>, now: Long, name: (TrackPt) -> String?, zone
 }
 fun factsText(f: Facts): String = listOfNotNull(
     f.nights.takeLast(3).joinToString(", ") { "${it.date.drop(5)} ${it.sleepAltM} m" }.takeIf { it.isNotEmpty() }?.let { "slept at: $it" },
-    f.curAltM?.let { "now $it m" }, f.gainTodayM?.let { "gain since last night $it m" }, f.gain2DaysM?.let { "gain in 2 days $it m" }, "rest nights ${f.restNights}").joinToString("; ")
+    f.curAltM?.let { "now $it m" }, f.gainTodayM?.let { "${updown(it)} since last night" }, f.gain2DaysM?.let { "${updown(it)} in 2 days" }, "rest nights ${f.restNights}").joinToString("; ")
 
 // ---------------- History (§6.14) ----------------
 data class LastCheck(val at: Long, val scores: Scores, val total: Int)
@@ -218,3 +218,6 @@ fun keepSaidNumbers(detail: String, said: Set<String>) = detail.replace(Regex("\
 data class MapArea(val id: String, val file: String, val west: Double, val south: Double, val east: Double, val north: Double, val bytes: Long) {
     fun has(lat: Double, lng: Double) = lng in west..east && lat in south..north
 }
+
+/** Signed metres as words: a small model misreads "gain -261 m" as a climb. */
+private fun updown(m: Int): String = if (m > 0) "went up $m m" else if (m < 0) "went down ${-m} m" else "same altitude"

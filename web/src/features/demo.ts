@@ -77,13 +77,14 @@ export function loadDemo(app: App) {
 
 /** Demo only: walk back down the recorded trail (the way down = the way up, reversed), one breadcrumb per tick.
  *  Reaching a place where data worked on the way up turns the simulated "no signal" off, as in the field. */
-export function simulateDescent(app: App, onDone?: () => void): () => void {
+export function simulateDescent(app: App, onDone?: () => void, step?: () => void): () => void {
   const s = app.get(), d = s.descent; if (!d) return () => {};
   const back = [...s.trail].reverse().filter((p, i, a) => i === 0 || Math.abs((p.alt ?? 0) - (a[i - 1].alt ?? 0)) > 8 || p.data);
   let i = 1;
   const timer = setInterval(() => {
     const p = back[i++];
     if (!p) { clearInterval(timer); onDone?.(); return; }
+    step?.(); // the simulator moves its clock: going down is faster than up
     app.recordPosition({ lat: p.lat, lng: p.lng, alt: p.alt ?? null, acc: 8, at: app.now() }, null, true);
     if (p.data && app.get().forceOffline) app.setForceOffline(false);
     if ((p.alt ?? 0) <= d.targetAltM) { // reached the target altitude: stand still for two more fixes (altitude = median of the last 3)

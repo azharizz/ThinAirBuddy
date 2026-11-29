@@ -144,10 +144,10 @@ fun isMedicineQuestion(text: String, r: Rules): Boolean {
     return r.medicineWords.any { t.contains(" ${normalize(it)} ") }
 }
 
-fun smsEncode(trip: String, person: String, verdict: String, total: Int, flags: List<String>, lat: Double?, lng: Double?, at: Long, altM: Int? = null): String {
+fun smsEncode(trip: String, person: String, verdict: String, total: Int?, flags: List<String>, lat: Double?, lng: Double?, at: Long, altM: Int? = null): String {
     val c = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply { timeInMillis = at }
     val hhmm = "%02d%02d".format(c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE))
-    val s = "TAB EVAC $trip $person ${verdict.uppercase()} LLS$total ${flags.joinToString("+").ifEmpty { "-" }}${altM?.let { " ${it}m" } ?: ""} ${if (lat != null && lng != null) "${"%.4f".format(java.util.Locale.US, lat)},${"%.4f".format(java.util.Locale.US, lng)}" else "GPS?"} ${hhmm}Z"
+    val s = "TAB EVAC $trip $person ${verdict.uppercase()} LLS${total ?: "-"} ${flags.joinToString("+").ifEmpty { "-" }}${altM?.let { " ${it}m" } ?: ""} ${if (lat != null && lng != null) "${"%.4f".format(java.util.Locale.US, lat)},${"%.4f".format(java.util.Locale.US, lng)}" else "GPS?"} ${hhmm}Z"
     return s.take(160)
 }
 

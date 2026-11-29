@@ -33,7 +33,7 @@ export type Report = { status: 'draft' | 'approved'; at: number };
 export type Pos = { lat: number; lng: number; alt: number | null; acc: number; at: number };
 export type State = {
   tripId: string; groupCode: string; plan: Plan | null; people: Person[]; checks: CheckRec[]; trail: TrackPt[]; jobs: Job[];
-  answers: MedAnswer[]; oxygen: Oxygen; descent: Descent | null; events: IncidentEvent[]; followers: Follower[];
+  answers: MedAnswer[]; oxygen: Oxygen; descent: Descent | null; descentEndedAt?: number; events: IncidentEvent[]; followers: Follower[];
   suggestion: Suggestion | null; recheckedAt: number; weather: Weather | null; reviews: Record<string, { text: string; at: number; n: number }>;
   summaries: Record<string, number>; report: Report | null; snoozed: Record<string, number>; shareNames: boolean; companion: Companion | null;
   logs: RunLog[]; online: boolean | null; forceOffline: boolean; deviceStatus: string; pos: Pos | null; lastSync: number | null; lastSyncPlace: string | null;
@@ -106,7 +106,7 @@ export function createApp(adapters: Adapters, rules: Rules = defaults, prompts?:
   const planToday = (): PlanDay | null => { const i = planTodayIndex(); return i == null ? null : state.plan!.days[i]; };
   const here = () => state.pos ?? state.trail[state.trail.length - 1] ?? null;
   /** Where we are, from GPS: a known place within 2.5 km, else "near X" within 8 km; the plan only when there is no GPS at all. */
-  const placeHere = () => { const h = here(); if (!h) return planToday()?.place ?? null; const n = placeName(h, named()); if (n) return n; const f = placeName(h, named(), 8000); return f ? `near ${f}` : null; };
+  const placeHere = () => { const h = here(); if (!h) return null; /* no fix: never claim a place from the plan */ const n = placeName(h, named()); if (n) return n; const f = placeName(h, named(), 8000); return f ? `near ${f}` : null; };
   /** A GPS fix must be near the trip (<= 50 km from a known trip place) to go into an evacuation message. */
   function usablePos(): Pos | null {
     const pts = named();
@@ -201,7 +201,7 @@ export function createApp(adapters: Adapters, rules: Rules = defaults, prompts?:
     set(s => ({ ...s, jobs: [...s.jobs, ...jobs] }));
     void syncNow();
   }
-  const evacSms = (rec: CheckRec, person: Person) => smsEncode({ trip: state.groupCode, person: person.code, verdict: rec.verdict, total: rec.total, flags: rec.flags, lat: rec.lat, lng: rec.lng, at: rec.at, altM: rec.altM });
+  const evacSms = (rec: CheckRec, person: Person) => smsEncode({ trip: state.groupCode, person: person.code, verdict: rec.verdict, total: rec.unscored ? null : rec.total, flags: rec.flags, lat: rec.lat, lng: rec.lng, at: rec.at, altM: rec.altM });
   /** Medicine questions are never answered on the device: "ask a doctor" now, a grounded cloud answer later (F9). */
   function askMedicine(text: string, lang: Lang) {
     const id = newId();
@@ -245,7 +245,7 @@ export function createApp(adapters: Adapters, rules: Rules = defaults, prompts?:
     set(s => ({ ...s, descent: { ...d, nextAt: now() + 30 * MIN, rechecks: [...d.rechecks, { at: now(), how }] } }));
     addEvent({ type: 'symptom', detail: `30-min re-check during descent: ${how}`, source: 'code' });
   }
-  const endDescent = () => set(s => ({ ...s, descent: null }));
+  const endDescent = () => set(s => ({ ...s, descent: null, descentEndedAt: now() }));
   const descentProgress = () => {
     const d = state.descent; if (!d) return null;
     const cur = facts().curAltM ?? d.startAltM;
@@ -290,7 +290,7 @@ export function createApp(adapters: Adapters, rules: Rules = defaults, prompts?:
     const t = (x: number) => new Date(x).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
     const f = facts(), lines: string[] = [];
     if (p) lines.push(`Person ${withMeds ? `${p.name}, ` : ''}code ${p.code}${p.age && (withMeds || state.shareNames) ? `, age ${p.age}` : ''}.`);
-    if (f.nights.length) lines.push(`Slept at: ${f.nights.slice(-3).map(n => `${n.sleepAltM} m`).join(', ')}; now ${f.curAltM ?? '?'} m${f.gainTodayM != null ? ` (+${f.gainTodayM} m since last night)` : ''}.`);
+    if (f.nights.length) lines.push(`Slept at: ${f.nights.slice(-3).map(n => `${n.sleepAltM} m`).join(', ')}; now ${f.curAltM ?? '?'} m${f.gainTodayM != null ? ` (${f.gainTodayM >= 0 ? '+' : ''}${f.gainTodayM} m since last night)` : ''}.`);
     for (const c of checksOf(pid).reverse()) lines.push(`${t(c.at)} check: ${c.unscored ? 'not scored (a red flag stopped the check)' : `Lake Louise ${c.total}/12`}${c.tests?.gait ? `, heel-to-toe ${c.tests.gait}` : ''}${c.flags.length ? `, red flags ${c.flags.join('+')}` : ''} -> ${c.verdict} (${c.ruleIds.join(', ')}).`);
     if (state.descent?.personId === pid) lines.push(`${t(state.descent.startedAt)} descent started from ${state.descent.startAltM} m toward ${state.descent.targetAltM} m.`);
     for (const e of state.events.filter(e => e.personId === pid && (withMeds || (e.type !== 'medicine' && e.type !== 'note')))) lines.push(`${t(e.at)} ${e.type}: ${e.detail}.`);
@@ -397,7 +397,7 @@ export function createApp(adapters: Adapters, rules: Rules = defaults, prompts?:
       const lines = state.people.map(p => { const c = latest(p.id); return `${state.shareNames ? p.name.split(' ')[0] : p.code}: ${c ? `${c.unscored ? 'red flag (not scored)' : `score ${c.total}/12`}, result "${VERDICT_WORDS[c.verdict]}" at ${hhmmLocal(c.at)}, ${c.altM ?? '?'} m` : 'no check yet'}`; });
       lines.push('times are the group\'s local time');
       if (!state.descent) lines.push('going down: not started');
-      if (state.descent) lines.push(`going down since ${hhmmLocal(state.descent.startedAt)} toward ${state.descent.targetName ?? state.descent.targetAltM + ' m'}${state.oxygen.inUse != null ? ', on oxygen' : ''}`);
+      if (state.descent) lines.push(`${(() => { const p = state.people.find(x => x.id === state.descent!.personId); return p ? (state.shareNames ? p.name.split(' ')[0] : p.code) : 'one person'; })()} is going down with a companion since ${hhmmLocal(state.descent.startedAt)} toward ${state.descent.targetName ?? state.descent.targetAltM + ' m'}${state.oxygen.inUse != null ? ', on oxygen' : ''}`);
       lines.push(`last place ${placeHere() ?? 'unknown'}`);
       const who = state.followers.find(f => f.lang === lang)?.role === 'agency' ? 'the trekking agency office' : 'the family at home';
       const r = await router.run<{ text: string }>('summary', { text: lines.join('\n'), vars: { lang: LANG_NAME[lang], who } });

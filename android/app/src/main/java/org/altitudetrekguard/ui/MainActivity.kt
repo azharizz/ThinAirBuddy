@@ -231,7 +231,9 @@ private fun TodayScreen(trek: TrekApp, go: (String) -> Unit) {
                                 if (p.device == "companion" && p.paired) { Spacer(Modifier.width(6.dp)); Chip("own phone · paired", "phone", "g") } }
                             Row(verticalAlignment = Alignment.CenterVertically) { when { d?.kind == "in_person" -> T("Self-check ${c?.total}/12: check in person", 12, FontWeight.Bold, AInk)
                                 d != null -> T("Due now" + (c?.let { " · last ${hhmm(it.at)}" } ?: ""), 12, FontWeight.Bold, CloudInk)
-                                c != null -> { Ic("ok", 11, GInk, 3f); Spacer(Modifier.width(3.dp)); Mu("checked ${hhmm(c.at)} · ${c.scoreText()}") }
+                                c?.verdict == "go_down" -> T("Going down · ${hhmm(c.at)}", 12, FontWeight.Bold, RInk)
+                                c?.verdict == "no_higher" -> T("Don't go higher${p.nextCheckAt?.let { " · re-check ${hhmm(it)}" } ?: ""} · ${c.scoreText()}", 12, FontWeight.Bold, AInk)
+                                c != null -> { Ic("ok", 11, GInk, 3f); Spacer(Modifier.width(3.dp)); Mu("OK · checked ${hhmm(c.at)} · ${c.scoreText()}") }
                                 else -> Mu("no check yet") }
                                 Spark(trek.checksOf(p.id).reversed().filter { !it.unscored }.map { it.total }) } } }
                     if (s.people.isEmpty()) Row(Modifier.fillMaxWidth().padding(top = 7.dp).clip(RoundedCornerShape(16.dp)).background(Soft).clickable { go("plan") }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -345,6 +347,9 @@ private fun PlanScreen(app: AtgApp, go: (String) -> Unit) {
         val w = planWarnings(p.days, p.startAltM, trek.rules)
         var sd by remember(p.startDate) { mutableStateOf(p.startDate ?: "") }
         CardBox { PlanChart(p, w)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Field(p.startPlace, "Start place (night before day 1)", Modifier.weight(1.4f)) { v -> trek.setPlan(p.copy(startPlace = v, startAltM = trek.routes.lookup(v)?.altM ?: p.startAltM, editedAt = trek.now())) }
+                Field(p.startAltM.toString(), "Start alt. (m)", Modifier.weight(1f)) { v -> trek.setPlan(p.copy(startAltM = v.toIntOrNull() ?: 0, editedAt = trek.now())) } }
             Field(sd, "First night (start date, YYYY-MM-DD)") { v -> sd = v; if (v.isEmpty() || Regex("\\d{4}-\\d{2}-\\d{2}").matches(v)) trek.setPlan(p.copy(startDate = v.ifEmpty { null }, editedAt = trek.now())) }
             Mu("The start date tells followers where you should be each night (\"overdue\" after ${trek.rules.overdueHours} h of silence).", 11) }
     }
@@ -380,7 +385,7 @@ private fun PlanScreen(app: AtgApp, go: (String) -> Unit) {
         if (msg.isNotEmpty()) Note(msg, "c")
         Mu("${if (online) "With signal: cloud Gemini (sees only the route)." else "No signal: Gemini Nano on this device. A photo needs signal."} AI only fills the table; you can edit everything; the rules are code.", 12, Modifier.padding(top = 6.dp)) }
     // people (stored on this phone only)
-    var name by remember { mutableStateOf("") }; var age by remember { mutableStateOf("") }; var lang by remember { mutableStateOf("en") }; var meds by remember { mutableStateOf("") }; var dev by remember { mutableStateOf("none") }
+    var name by remember { mutableStateOf("") }; var age by remember { mutableStateOf("") }; var lang by remember { mutableStateOf("en") }; var meds by remember { mutableStateOf("") }; var dev by remember { mutableStateOf(if (trek.state.people.any { it.device == "this" }) "none" else "this") }
     CardBox { Hd("users", "check", "Who's going · ${s.people.size}", "stays on this phone (names, medicines)")
         s.people.forEachIndexed { i, x -> Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(vertical = 4.dp)) { Avatar(x, trek.latest(x.id)?.verdict, 34.dp, i); Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) { T("${x.name}${x.age?.let { ", $it" } ?: ""}", 13.5, FontWeight.ExtraBold); Mu("${if (x.lang == "es") "Spanish" else "English"}${if (x.meds.isNotBlank()) " · ${x.meds}" else ""} · ${when (x.device) { "this" -> "this phone"; "companion" -> "own phone"; else -> "no phone" }}") }
@@ -535,17 +540,17 @@ private fun ResultScreen(trek: TrekApp, id: String, voice: Voice, go: (String) -
     Column(Modifier.fillMaxWidth().padding(bottom = 10.dp).shadow(4.dp, RoundedCornerShape(24.dp)).clip(RoundedCornerShape(24.dp)).background(Brush.verticalGradient(when (c.verdict) { "ok" -> listOf(Color(0xFF1F9258), Color(0xFF146B41)); "no_higher" -> listOf(Color(0xFFB86400), Color(0xFF8F4A00)); else -> listOf(Color(0xFFE5503F), Color(0xFFB8271D)) })).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.border(4.dp, Color(0x40FFFFFF), RoundedCornerShape(28.dp)).padding(4.dp)) { Mascot(when (c.verdict) { "ok" -> "happy"; "no_higher" -> "worried"; else -> "alarm" }, 80.dp, 24.dp) }
         T(VERDICT[c.verdict]!!, 28, FontWeight.Black, Color.White, Modifier.padding(top = 8.dp))
-        T(when (c.verdict) { "ok" -> "Keep drinking. Check again this evening, or any time someone feels worse."; "no_higher" -> "Rest here, drink, no alcohol. Re-check in 4 h: alarm set, even at night."; else -> "Don't wait for morning. Don't let ${p.name} go alone." }, 14, c = Color.White, align = TextAlign.Center)
+        T(when (c.verdict) { "ok" -> "Keep drinking. Check again ${nextWhen(trek, c.at)}, or any time someone feels worse."; "no_higher" -> "Rest here, drink, no alcohol. Re-check in 4 h: alarm set, even at night."; else -> "Don't wait for morning. Don't let ${p.name} go alone." }, 14, c = Color.White, align = TextAlign.Center)
         T("${p.name} · ${c.scoreText()}", 12, FontWeight.ExtraBold, Color.White, Modifier.padding(top = 8.dp).clip(RoundedCornerShape(50)).background(Color(0x30000000)).padding(horizontal = 9.dp, vertical = 4.dp)) }
     val evac = trek.state.jobs.firstOrNull { it.id == "e" + c.id }
     CardBox { Row(verticalAlignment = Alignment.CenterVertically) { Tile(when (c.verdict) { "no_higher" -> "bell"; "go_down" -> "send"; else -> "clock" }, when (c.verdict) { "no_higher" -> "night"; "go_down" -> "down"; else -> "gps" }); Spacer(Modifier.width(9.dp))
-        Column { T(when (c.verdict) { "no_higher" -> "Alarm set · re-check ${p.nextCheckAt?.let { hhmm(it) } ?: "in 4 h"}"; "go_down" -> "Evacuation request ${if (evac == null || evac.state == "sent") "sent" else "queued"}"; else -> "Next check: this evening" }, 14, FontWeight.ExtraBold)
-            Mu(when (c.verdict) { "no_higher" -> "rings even if nobody remembers"; "go_down" -> if (evac == null || evac.state == "sent") "agency and family see it now" else "sends by itself at the first signal, before anything else"; else -> "a reminder rings on arrival" }) } } }
+        Column { T(when (c.verdict) { "no_higher" -> "Alarm set · re-check ${p.nextCheckAt?.let { hhmm(it) } ?: "in 4 h"}"; "go_down" -> "Evacuation request ${if (evac == null || evac.state == "sent") "sent" else "queued"}"; else -> "Next check: ${nextWhen(trek, c.at)}" }, 14, FontWeight.ExtraBold)
+            Mu(when (c.verdict) { "no_higher" -> "rings even if nobody remembers"; "go_down" -> if (evac == null || evac.state == "sent") "agency and family see it now" else "sends by itself at the first signal, before anything else"; else -> "or any time someone feels worse" }) } } }
     CardBox { Hd("code", "code", "Why", "fixed medical rules, not AI"); c.ruleIds.forEach { T(trek.rules.ruleText[it] ?: it, 13, m = Modifier.padding(top = 6.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Soft).padding(10.dp)) }
         c.tests?.let { t -> t.gait?.let { T("Heel-to-toe walk: ${if (it == "ok") "steady" else it}${t.breathsPerMin?.let { b -> " · breathing $b/min" } ?: ""}${t.spo2?.let { o -> " · SpO₂ $o% (trend only)" } ?: ""}.", 13, m = Modifier.padding(top = 6.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(Soft).padding(10.dp)) } } }
     CardBox { Hd("clock", "gps", "History", "score at each check · altitude") { Badge("code") }
         Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.height(110.dp)) { trek.checksOf(p.id).reversed().takeLast(8).forEach { h -> Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-            T(if (h.unscored) "!" else "${h.total}", 13, FontWeight.Bold, if (h.unscored) RInk else Ink); Box(Modifier.width(26.dp).height(if (h.unscored) 60.dp else (6 + h.total * 4.5).dp).clip(RoundedCornerShape(7.dp, 7.dp, 3.dp, 3.dp)).background(if (h.unscored || h.total >= 10) R else if (h.total >= 3) A else G)); Mu(hhmm(h.at), 10); h.altM?.let { Mu("%.2f km".format(it / 1000f), 10) } } } }
+            T(if (h.unscored) "!" else "${h.total}", 13, FontWeight.Bold, if (h.unscored) RInk else Ink); Box(Modifier.width(26.dp).height(if (h.unscored) 60.dp else (6 + h.total * 4.5).dp).clip(RoundedCornerShape(7.dp, 7.dp, 3.dp, 3.dp)).background(if (h.unscored || h.total >= 10) R else if (h.total >= 3) A else G)); Mu(hhmm(h.at), 10); h.altM?.let { Mu("%,d m".format(it), 10) } } } }
         trek.state.reviews[p.id]?.let { Note("$it  Insight only: the rules decide.", "c") } }
     CardBox { Hd("chip", if (c.explain.source == "device") "dev" else "code", "In plain words", "for ${p.name}${if (p.lang == "es") ", in Spanish" else ""}") { Badge(c.explain.source) }
         T("${c.explain.title}. ${c.explain.body}", 15); BtnRow { SmallBtn("Read aloud", ghost = true, icon = "speaker") { voice.say("${c.explain.title}. ${c.explain.body}", p.lang) } }
@@ -573,7 +578,7 @@ private fun DownScreen(trek: TrekApp) {
         if (d.nextAt <= trek.now() && !pr.arrived) { T("30-min re-check: how is $n?", 14, FontWeight.ExtraBold, Color.White, Modifier.padding(top = 8.dp)); BtnRow { SmallBtn("Better", BtnG) { trek.descentRecheck("better") }; SmallBtn("Same", BtnA) { trek.descentRecheck("same") }; SmallBtn("Worse", Color(0xFF7A1D16)) { trek.descentRecheck("worse") } } }
         if (pr.arrived) Btn("End going-down mode", Color.White, "ok", fg = R) { trek.endDescent() }
     }
-    CardBox { Hd("map", "down", "The way down", "the way you came up, reversed"); TrackMap(trek, true); AltProfile(s.trail, f.nights, d.targetAltM) }
+    CardBox { Hd("map", "down", "The way down", if (d.reachLat != null) "the way you came up, reversed" else "your track never went this low: follow the valley down with a local"); TrackMap(trek, true); AltProfile(s.trail, f.nights, d.targetAltM) }
     CardBox { Hd("oxy", "oxy", "Oxygen", "approximate · fixed maths") { Badge("code") }
         if (s.oxygen.cylinders.isEmpty()) Mu("No cylinders listed. Add them in Plan.")
         s.oxygen.cylinders.forEachIndexed { i, c -> val b = ox?.per?.get(i)?.bar ?: c.startBar.toInt()
@@ -699,3 +704,6 @@ private fun AnswerScreen(trek: TrekApp, id: String, go: (String) -> Unit) {
         androidx.compose.ui.text.TextStyle(fontSize = 14.sp, fontWeight = FontWeight.Bold, color = Ink, textAlign = if (end) TextAlign.End else TextAlign.Start),
         { inner -> Box { if (v.isEmpty()) T(hint, 14, c = Color(0xFF9AA3B5), m = Modifier.fillMaxWidth(), align = if (end) TextAlign.End else null); inner() } }, onChange)
 @Composable private fun Spark(totals: List<Int>) = Row(verticalAlignment = Alignment.Bottom, modifier = Modifier.height(14.dp).padding(start = 6.dp)) { totals.takeLast(8).forEach { Box(Modifier.padding(end = 2.dp).width(5.dp).height((4 + it * 1.2).dp).clip(RoundedCornerShape(2.dp)).background(if (it >= 10) R else if (it >= 3) A else G)) } }
+
+/** After arrival the next check is tomorrow morning; before it, this evening. */
+private fun nextWhen(trek: TrekApp, at: Long): String = trek.facts().arrivedAt.let { a -> if (a != null && at >= a) "tomorrow morning, before walking higher" else "this evening, after you arrive" }

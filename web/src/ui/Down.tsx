@@ -50,7 +50,7 @@ export function Down() {
         <button className="btn sm g" onClick={() => app.descentRecheck('better')}>Better</button><button className="btn sm a" onClick={() => app.descentRecheck('same')}>Same</button><button className="btn sm r" style={{ background: '#fff', color: 'var(--r)' }} onClick={() => app.descentRecheck('worse')}>Worse</button></div>}
       {pr.arrived && <button className="btn" style={{ background: '#fff', color: 'var(--r)', marginTop: 10 }} onClick={() => { app.endDescent(); go('#/today'); }}><Ic n="ok" s={16} /> End going-down mode</button>}
     </div>
-    <div className="card"><Hd n="map" c="t-down" title="The way down" sub="the way you came up, reversed" />
+    <div className="card"><Hd n="map" c="t-down" title="The way down" sub={d.reach ? 'the way you came up, reversed' : 'your track never went this low: follow the valley down with a local'} />
       <TrackMap trail={s.trail} help={app.help()} down={{ target: targetPt }} label={q => placeOf(app, q)} />
       <div className="prof"><AltProfile trail={s.trail} nights={f.nights} gainToday={null} target={d.targetAltM} /></div></div>
     <div className="card"><Hd n="oxy" c="t-oxy" title="Oxygen" sub="approximate · fixed maths" right={<Badge source="code" />} />

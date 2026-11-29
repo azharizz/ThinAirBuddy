@@ -5,6 +5,7 @@
 import { haversineM } from '../domain/engine';
 import { lookupPlace } from '../domain/plan';
 import type { App } from './app';
+import { freezeStorage } from '../adapters/browser';
 
 const MIN = 60_000, H = 60 * MIN, KEY = 'tab:sim:clock';
 
@@ -176,10 +177,12 @@ export const say = (personId: string, text: string) => { pendingSay = { personId
 /** A brand-new install, in every tab of this browser: all saved app data (trip, people, checks, track, outbox, simulated
  *  clock/GPS, the offline cloud cache) is deleted and the page reloads. Data already sent to the real cloud stays there. */
 const FRESH = 'tab:sim:fresh';
-addEventListener('storage', e => { if (e.key === FRESH && e.newValue) { location.hash = '#/today'; location.reload(); } });
+addEventListener('storage', e => { if (e.key === FRESH && e.newValue) { freezeStorage(); location.hash = '#/today'; location.reload(); } });
 export async function freshInstall() {
+  freezeStorage();
   for (const k of Object.keys(localStorage)) if (k.startsWith('tab:') && k !== 'tab:sim:open') localStorage.removeItem(k);
-  for (const d of await indexedDB.databases?.() ?? []) if (d.name) indexedDB.deleteDatabase(d.name);
+  // Firebase's own caches stay: deleting them under another open tab hangs Firestore, and a new trip id starts clean anyway.
+  for (const d of await indexedDB.databases?.() ?? []) if (d.name && !/^(firestore|firebase)/.test(d.name)) indexedDB.deleteDatabase(d.name);
   localStorage.setItem(FRESH, String(Date.now())); localStorage.removeItem(FRESH); // tells the other tabs to reload
   location.hash = '#/today'; location.reload();
 }

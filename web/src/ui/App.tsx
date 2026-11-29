@@ -40,7 +40,7 @@ export function App() {
   return <div className="shell">
     <Status />
     <div className="appbar"><Mascot mood={moodOf(app)} size={34} radius={11} /><div className="grow"><div className="t">{t1}</div><div className="s">{t2}</div></div>
-      {route === 'today' && watch > 0 && <span className="chipx a"><Ic n="alert" s={12} /> {watch} watch</span>}
+      {route === 'today' && watch > 0 && <span className="chipx a"><Ic n="alert" s={12} /> {watch} not OK</span>}
       <button className="ib" title="Where AI ran" onClick={() => sheet(<Behind />)}><Ic n="code" s={16} /></button></div>
     <div className="screen">{view}</div>
     {!s.companion && route !== 'join' && <Nav route={route} />}
@@ -54,7 +54,7 @@ function Status() {
   useEffect(() => { const t = setInterval(() => tick(x => x + 1), 30_000); return () => clearInterval(t); }, []);
   const waiting = s.jobs.filter(j => j.state !== 'sent').length, on = app.isOnline();
   return <div className="status"><span>{hhmm(app.now())}{isDemo() && <> <span className="demo-tag">demo</span></>}</span>
-    <span>{waiting > 0 && <span className="outb"><Ic n="send" s={11} w={2.6} /> {waiting} waiting</span>}</span>
+    <span>{waiting > 0 && <span className="outb"><Ic n="send" s={11} w={2.6} /> {waiting} {on ? 'sending' : 'to send'}</span>}</span>
     <span className={`pill ${on ? 'on' : 'off'}`} title={s.forceOffline ? 'Test mode: no signal. Tap to use the real connection.' : 'Tap to test with no signal'}
       onClick={() => { app.setForceOffline(!s.forceOffline); toast(s.forceOffline ? 'Using the real connection again.' : 'Test: no signal. Everything keeps working; the outbox waits.'); }}>
       <Ic n="signal" s={12} w={2.6} /> {s.forceOffline ? 'No signal (test)' : on ? 'Signal' : s.online === null ? '…' : 'No signal'}</span></div>;

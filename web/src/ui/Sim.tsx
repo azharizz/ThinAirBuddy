@@ -47,6 +47,8 @@ export function Sim() {
     {follow && <p className="sim-note"><b>This tab is the family's view.</b> Change the trip in the phone tab; here only the clock and the signal matter.</p>}
     <p className="sim-note">Changes only what a real trip would feed the app: time, GPS, signal, cold, gauge reads, the people's answers. It can break the AI (no Nano, slow cloud) but never answers for it: every AI answer and every decision is real.</p>
 
+    <div className="sim-stage ph"><b>A</b><div>Before the trip<span>plan, people, phones, at the start</span></div></div>
+
     <section className="ph"><h4><Ic n="users" s={13} /> Setup <em>{s.plan ? 'trip set' : 'no trip'} · {s.people.length} people</em></h4>
       <div className="sim-mut">1 · The guide plans the trip</div>
       <div className="sim-row"><select style={{ width: 'auto', flex: 1 }} value={route} onChange={e => setRoute(e.target.value)}>{Object.keys(ROUTES).map(r => <option key={r}>{r}</option>)}</select>
@@ -60,38 +62,32 @@ export function Sim() {
         <div className="sim-row">{s.people.filter(p => p.device === 'companion').map(p => <B key={p.id} k={p.paired} dis={p.paired} on={() => app.markPaired(p.id)}>{p.paired ? `${p.name} paired` : `${p.name}'s phone pairs`}</B>)}</div></>}
     </section>
 
+    <div className="sim-stage ph"><b>B</b><div>On the trail<span>move the group, move time, the night cold</span></div></div>
+
+    <section className="ph"><h4><Ic n="mountain" s={13} /> GPS <em>{app.placeHere() ?? '—'}{f.curAltM != null ? ` · ${f.curAltM.toLocaleString('en')} m` : ''}</em></h4>
+      <div className="sim-row"><B k={!sim.gpsSimulated()} on={() => sim.setGpsSimulated(app, false)}>This device</B><B k={sim.gpsSimulated()} on={() => sim.setGpsSimulated(app, true)}>Simulated</B></div>
+      {!list.length ? <div className="sim-mut">Set a trip in A first.</div> : !sim.hereStop(app) && !walking ? <div className="sim-mut">No position yet. Put the group at the start (A, step 3), or switch to Simulated.</div> : <>
+        {!s.descent && <div className="sim-row"><B dis={!next && !walking} k={!!walking} on={() => { if (walking) { walking(); setWalking(null); return; } if (far) { sim.travelTo(app, next!); return; } setWalking(() => sim.walkTo(app, next!, () => setWalking(null))); }}>
+          {walking ? 'Stop walking' : next ? `${far ? 'Fly / drive' : 'Walk'} to ${next.name} (${next.alt.toLocaleString('en')} m)` : 'Last stop reached'}</B></div>}
+        {!s.descent && !walking && next && due.some(d => d.kind === 'morning') && <div className="sim-mut">Morning check is due: guides check everyone before walking higher.</div>}
+        {!s.descent && !walking && next && <div className="sim-mut">{far ? 'Too far to walk: a flight or jeep, about 3 h, leaves in the morning.' : `Trail pace with a 30-min tea break, leaves 08:00 · ~${Math.round(sim.trailMinutes(sim.hereStop(app) ?? next, next) / 6) / 10} h`}</div>}
+        {s.descent && !s.descent.reach && !walking && <div className="sim-mut">Your track never went lower than here, so there is no way down to replay. Start the trip higher up to try a descent.</div>}
+        {s.descent?.reach && <div className="sim-row"><B k={!!walking} on={() => { if (walking) { walking(); setWalking(null); return; } sim.setGpsSimulated(app, true); setWalking(() => simulateDescent(app, () => setWalking(null), () => sim.advance(app, 6 * 60_000, false))); }}>{walking ? 'Stop walking down' : 'Walk down (the way you came up)'}</B></div>}
+        <div className="sim-row"><select value="" onChange={e => { const st = list.find(x => x.name === e.target.value); if (st) sim.teleport(app, st); }}>
+          <option value="">Jump by vehicle to…</option>{list.map(x => <option key={x.name} value={x.name}>{x.name} · {x.alt.toLocaleString('en')} m</option>)}</select></div></>}</section>
+
     <section><h4><Ic n="clock" s={13} /> Clock <em>{hhmm(now)}{off ? ` · +${Math.round(off / 3_600_000 * 10) / 10} h` : ' · real'}</em></h4>
       <div className="sim-row"><B on={() => sim.advance(app, 30 * 60_000)}>+30 min</B><B on={() => sim.advance(app, 2 * 3_600_000)}>+2 h</B>
         <B on={() => sim.jumpTo(app, 21)}>21:00</B><B on={() => sim.untilNextAlarm(app)}>Until next alarm</B></div>
       <div className="sim-row"><B on={() => { sim.realTime(app); toast('Back to real time: the simulated future was removed.'); }} dis={!off}>Back to real time</B></div></section>
 
-    <section><h4><Ic n="signal" s={13} /> Signal &amp; cloud</h4>
-      <div className="sim-row"><B k={!s.forceOffline} on={() => app.setForceOffline(false)}>Signal</B><B k={s.forceOffline} on={() => app.setForceOffline(true)}>No signal</B></div>
-      <div className="sim-row">{(['ok', 'slow', 'fail'] as const).map(m => <B key={m} k={sim.cloudMode() === m} on={() => sim.setCloud(app, m)}>Cloud {m === 'ok' ? 'OK' : m}</B>)}</div></section>
-
-    <section className="ph"><h4><Ic n="chip" s={13} /> Gemini Nano <em>{s.deviceStatus}</em></h4>
-      <div className="sim-row">{(['real', 'downloading', 'unavailable'] as const).map(m => <B key={m} k={sim.nanoMode() === m} on={() => void sim.setNano(app, m)}>{m === 'real' ? 'Real device' : m === 'downloading' ? 'Downloading' : 'None'}</B>)}</div></section>
-
-    <section className="ph"><h4><Ic n="mountain" s={13} /> GPS <em>{app.placeHere() ?? '—'}{f.curAltM != null ? ` · ${f.curAltM.toLocaleString('en')} m` : ''}</em></h4>
-      <div className="sim-row"><B k={!sim.gpsSimulated()} on={() => sim.setGpsSimulated(app, false)}>This device</B><B k={sim.gpsSimulated()} on={() => sim.setGpsSimulated(app, true)}>Simulated</B></div>
-      {!list.length ? <div className="sim-mut">Load a route or the demo trip first.</div> : <>
-        <div className="sim-row"><B dis={!next && !walking} k={!!walking} on={() => { if (walking) { walking(); setWalking(null); return; } if (far) { sim.travelTo(app, next!); return; } setWalking(() => sim.walkTo(app, next!, () => setWalking(null))); }}>
-          {walking ? 'Stop walking' : next ? `${far ? 'Fly / drive' : 'Walk'} to ${next.name} (${next.alt.toLocaleString('en')} m)` : 'Last stop reached'}</B></div>
-        {!walking && next && due.some(d => d.kind === 'morning') && <div className="sim-mut">Morning check is due: guides check everyone before walking higher.</div>}
-        {!walking && next && <div className="sim-mut">{far ? 'Too far to walk: a flight or jeep, about 3 h, leaves in the morning.' : `Trail pace with a 30-min tea break, leaves 08:00 · ~${Math.round(sim.trailMinutes(sim.hereStop(app) ?? next, next) / 6) / 10} h`}</div>}
-        {s.descent && <div className="sim-row"><B k={!!walking} on={() => { if (walking) { walking(); setWalking(null); return; } sim.setGpsSimulated(app, true); setWalking(() => simulateDescent(app, () => setWalking(null))); }}>{walking ? 'Stop walking down' : 'Walk down (the way you came up)'}</B></div>}
-        <div className="sim-row"><select value="" onChange={e => { const st = list.find(x => x.name === e.target.value); if (st) sim.teleport(app, st); }}>
-          <option value="">Jump by vehicle to…</option>{list.map(x => <option key={x.name} value={x.name}>{x.name} · {x.alt.toLocaleString('en')} m</option>)}</select></div></>}</section>
-
-    <section className="ph"><h4><Ic n="thermo" s={13} /> Night low <em>{app.tempNow() ?? '—'} °C</em></h4>
+    <section className="ph"><h4><Ic n="thermo" s={13} /> Night low <em>now {app.tempNow() ?? '—'} °C</em></h4>
       <div className="sim-row"><input type="range" min={-25} max={10} value={low} onChange={e => setLow(+e.target.value)} onPointerUp={() => sim.setNightLow(app, low)} onKeyUp={() => sim.setNightLow(app, low)} /><b>{low} °C</b></div></section>
 
-    <section className="ph"><h4><Ic n="oxy" s={13} /> Oxygen <em>{op ? `${Math.round(op.totalMin / 60 * 10) / 10} h left` : 'off'}</em></h4>
-      <div className="sim-row"><B on={() => sim.startOxygen(app)} dis={s.oxygen.inUse != null}>Start 2 L/min</B>
-        <B dis={s.oxygen.inUse == null} on={() => sim.gaugeAfter30(app)}>Gauge +30 min</B><B dis={s.oxygen.inUse == null} on={() => sim.gaugeAfter30(app, 1.6)}>Leak +30 min</B></div></section>
+    <div className="sim-stage ph"><b>C</b><div>Someone feels unwell<span>their words or taps start a check; oxygen if needed</span></div></div>
 
     <section className="ph"><h4><Ic n="mic" s={13} /> A person says</h4>
-      {!s.people.length ? <div className="sim-mut">Add people on the Plan page first, like a guide would.</div> : <>
+      {!s.people.length ? <div className="sim-mut">Add people in A first (or on the Plan page).</div> : <>
         <div className="sim-row"><select value={who} onChange={e => setWho(e.target.value)}>{s.people.map(p => <option key={p.id} value={p.id}>{p.name} · {p.lang}</option>)}{s.descent && <option value="note">Guide's note (going down)</option>}</select></div>
         <div className="sim-row">{(who === 'note' ? NOTES : SAYS[s.people.find(p => p.id === (who || s.people[0].id))?.lang ?? 'en']).map(t => <B key={t} on={() => setWords(t)}>{t.length > 28 ? t.slice(0, 26) + '…' : t}</B>)}</div>
         <textarea className="sim-say" rows={3} value={words} onChange={e => setWords(e.target.value)} placeholder="Any language, as they would say it: 'my head hurts a lot and I feel sick'" />
@@ -102,11 +98,26 @@ export function Sim() {
       {(['headache', 'gi', 'fatigue', 'dizziness'] as const).map(k => <div className="sim-row" key={k}><span style={{ width: 70 }}>{k === 'gi' ? 'stomach' : k}</span>{[0, 1, 2, 3].map(v => <B key={v} k={taps[k] === v} on={() => setTaps({ ...taps, [k]: v })}>{v}</B>)}</div>)}
       <div className="sim-row"><B dis={!tapper} on={() => void app.receiveCompanionResult({ personId: tapper, scores: taps, flags: [], at: app.now() }).then(r => toast(r.ok ? 'Their result arrived on the group phone.' : `Not taken: ${r.why}`))}>Send to the group phone</B></div></section>}
 
+    <section className="ph"><h4><Ic n="oxy" s={13} /> Oxygen <em>{op ? `${Math.round(op.totalMin / 60 * 10) / 10} h left` : 'off'}</em></h4>
+      <div className="sim-row"><B on={() => sim.startOxygen(app)} dis={s.oxygen.inUse != null}>Start 2 L/min</B>
+        <B dis={s.oxygen.inUse == null} on={() => sim.gaugeAfter30(app)}>Gauge +30 min</B><B dis={s.oxygen.inUse == null} on={() => sim.gaugeAfter30(app, 1.6)}>Leak +30 min</B></div></section>
+
+    <div className="sim-stage ph"><b>D</b><div>Lose signal or AI<span>show what still works offline</span></div></div>
+
+    <section><h4><Ic n="signal" s={13} /> Signal &amp; cloud</h4>
+      <div className="sim-row"><B k={!s.forceOffline} on={() => app.setForceOffline(false)}>Signal</B><B k={s.forceOffline} on={() => app.setForceOffline(true)}>No signal</B></div>
+      <div className="sim-row">{(['ok', 'slow', 'fail'] as const).map(m => <B key={m} k={sim.cloudMode() === m} on={() => sim.setCloud(app, m)}>Cloud {m === 'ok' ? 'OK' : m}</B>)}</div></section>
+
+    <section className="ph"><h4><Ic n="chip" s={13} /> Gemini Nano <em>{s.deviceStatus}</em></h4>
+      <div className="sim-row">{(['real', 'downloading', 'unavailable'] as const).map(m => <B key={m} k={sim.nanoMode() === m} on={() => void sim.setNano(app, m)}>{m === 'real' ? 'Real device' : m === 'downloading' ? 'Downloading' : 'None'}</B>)}</div></section>
+
+    <div className="sim-stage ph"><b>E</b><div>Back home<span>what the family sees</span></div></div>
+
     <section className="ph"><h4><Ic n="users" s={13} /> Family</h4>
       <div className="sim-row"><B on={() => open_(`${location.pathname}#/follow/${s.tripId}`)}>Open the family view (new tab)</B></div>
-      <div className="sim-mut">What someone at home sees. Try No signal + clock forward to see "overdue".</div></section>
+      <div className="sim-mut">What someone at home sees. Try No signal (D) and the clock (B) to see "overdue".</div></section>
 
-    <section className="sim-out ph"><h4><Ic n="code" s={13} /> What the code did</h4>
+    <section className="sim-out ph"><h4><Ic n="code" s={13} /> What the code did <em>live</em></h4>
       <dl>
         <dt>Next button</dt><dd>{nx?.label ?? '—'}</dd>
         <dt>Due now</dt><dd>{due.length ? due.map(d => `${d.kind}${d.person ? ` · ${d.person.name}` : ''}`).join(', ') : 'nothing'}</dd>

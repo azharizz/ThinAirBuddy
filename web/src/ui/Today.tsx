@@ -25,7 +25,9 @@ export function Today({ focus }: { focus?: string }) {
       <span className="grow"><b>{p.name}</b> {p.age && <span className="mut">{p.age}</span>} {p.device === 'companion' && p.paired && <span className="dv2 ok"><Ic n="phone" s={10} w={2.6} /> own phone · paired</span>}
         <div className="mut">{d?.kind === 'in_person' ? <span className="a"><b>Self-check {c?.total}/12: check in person</b></span>
           : d ? <><b style={{ color: 'var(--cloud)' }}>Due now</b>{c ? ` · last ${hhmm(c.at)}` : ''}</>
-          : c ? <><span className="gr"><Ic n="ok" s={11} w={3} /></span> checked {hhmm(c.at)} · {scoreText(c)}</> : 'no check yet'}
+          : c?.verdict === 'go_down' ? <span className="r"><b>Going down</b> · {hhmm(c.at)}</span>
+          : c?.verdict === 'no_higher' ? <span className="a"><b>Don't go higher</b>{p.nextCheckAt ? ` · re-check ${hhmm(p.nextCheckAt)}` : ''} · {scoreText(c)}</span>
+          : c ? <><span className="gr"><Ic n="ok" s={11} w={3} /></span> OK · checked {hhmm(c.at)} · {scoreText(c)}</> : 'no check yet'}
           <Spark totals={totals(app.checksOf(p.id).reverse())} /></div></span>
       <Ic n="chev" s={18} />
     </div>;
@@ -38,7 +40,7 @@ export function Today({ focus }: { focus?: string }) {
         {f.nights.length > 0 && <div className="nights"><div className="k" style={{ textAlign: 'right' }}>Sleeping alt. · km</div><NightsMini nights={f.nights} tonight={f.arrivedAt ? f.curAltM : null} /></div>}
       </div>
       <div style={{ color: '#dbe6f5', fontSize: 12, marginTop: 2 }}>
-        {f.gainTodayM != null && f.arrivedAt ? <>Tonight you sleep <b style={{ color: '#fff' }}>{f.gainTodayM >= 0 ? `${f.gainTodayM} m higher` : `${-f.gainTodayM} m lower`}</b> than last night{f.gainTodayM > app.rules.plan.maxSleepGainM && (f.curAltM ?? 0) > app.rules.plan.ruleAboveM ? ` (rule: max ${app.rules.plan.maxSleepGainM} m).` : '.'}</>
+        {f.gainTodayM != null && f.arrivedAt ? <>Tonight you sleep <b style={{ color: '#fff' }}>{f.gainTodayM >= 0 ? `${f.gainTodayM.toLocaleString('en')} m higher` : `${(-f.gainTodayM).toLocaleString('en')} m lower`}</b> than last night{f.gainTodayM > app.rules.plan.maxSleepGainM && (f.curAltM ?? 0) > app.rules.plan.ruleAboveM ? ` (rule: max ${app.rules.plan.maxSleepGainM} m).` : '.'}</>
           : s.trail.length ? 'GPS records your way and the signal along it, with no internet.' : gps.perm === 'denied' ? 'Location is blocked: allow it in the browser\'s site settings. Until then the app uses your plan.' : 'Location is used on this device only. Allow it so the app can learn your sleeping altitude.'}
       </div>
       {!s.trail.length && gps.perm === 'prompt' && <button className="btn sm" style={{ marginTop: 6 }} onClick={gps.ask}><Ic n="pin" s={14} /> Allow location</button>}

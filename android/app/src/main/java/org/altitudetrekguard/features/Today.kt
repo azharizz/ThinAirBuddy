@@ -34,6 +34,9 @@ fun nextAction(app: TrekApp): Next? {
     val s = app.state; val due = dueNow(app)
     fun first(n: String) = n.substringBefore(' ')
     if (s.descent != null) return Next("Back to going down", "down")
+    // A "go down" result nobody has acted on yet: the most important button, until the descent starts.
+    s.people.firstNotNullOfOrNull { p -> app.latest(p.id)?.takeIf { it.verdict == "go_down" && it.at > (s.descentEndedAt ?: 0L) }?.let { p to it } }
+        ?.let { (p, c) -> return Next("Start going down with ${first(p.name)}", "result:${c.id}") }
     due.firstOrNull { it.kind == "night" }?.let { return Next("Re-check ${first(it.person!!.name)} now", "check:${it.person.id}") }
     (due.firstOrNull { it.kind == "in_person" } ?: due.firstOrNull { it.kind == "evening" || it.kind == "morning" })?.let {
         return Next(if (it.kind == "in_person") "Check ${first(it.person!!.name)} in person" else "Check ${first(it.person!!.name)}", "check:${it.person.id}") }
@@ -45,7 +48,8 @@ fun nextAction(app: TrekApp): Next? {
 
 fun timeline(app: TrekApp): List<Step> {
     val s = app.state; val now = app.now(); val f = app.facts(); val due = dueNow(app); val today0 = startOfDay(now, 4)
-    val morning = s.checks.filter { it.at >= today0 && (f.arrivedAt == null || it.at < f.arrivedAt) }
+    // ponytail: "morning" = before noon; a second arrival the same day (after going down) must not turn evening checks into morning ones.
+    val morning = s.checks.filter { it.at >= today0 && java.util.Calendar.getInstance().apply { timeInMillis = it.at }.get(java.util.Calendar.HOUR_OF_DAY) < 12 && (f.arrivedAt == null || it.at < f.arrivedAt) }
     val steps = mutableListOf<Step>()
     steps += if (morning.isNotEmpty()) Step("morning", "done", "Morning check · ${hhmm(morning.minOf { it.at })}",
         if (morning.all { it.verdict == "ok" }) "${if (morning.size >= s.people.size) "Everyone" else "${morning.size} of ${s.people.size}"} OK${morning[0].altM?.let { " at ${"%,d".format(it)} m" } ?: ""}." else "Someone was not OK: see the people below.")

@@ -32,6 +32,9 @@ export function nextAction(app: App): Next {
   const s = app.get(), due = dueNow(app);
   const first = (n: string) => n.split(' ')[0];
   if (s.descent) return { label: 'Back to going down', to: '#/down', kind: 'descent' };
+  // A "go down" result that nobody has acted on yet: the most important button, until the descent starts.
+  const gd = s.people.map(p => ({ p, c: app.latest(p.id) })).find(x => x.c?.verdict === 'go_down' && x.c.at > (s.descentEndedAt ?? 0) && !s.companion);
+  if (gd) return { label: `Start going down with ${first(gd.p.name)}`, to: `#/result/${gd.c!.id}`, kind: 'descent' };
   const night = due.find(d => d.kind === 'night');
   if (night) return { label: `Re-check ${first(night.person!.name)} now`, to: `#/check/${night.person!.id}`, kind: 'night' };
   const chk = due.find(d => d.kind === 'in_person') ?? due.find(d => d.kind === 'evening' || d.kind === 'morning');
@@ -51,7 +54,8 @@ const hhmm = (t: number) => new Date(t).toLocaleTimeString('en-GB', { hour: '2-d
 export function timeline(app: App): Step[] {
   const s = app.get(), now = app.now(), f = app.facts(), due = dueNow(app), today0 = startOfDay(now, 4);
   const todays = s.checks.filter(c => c.at >= today0);
-  const morning = todays.filter(c => !f.arrivedAt || c.at < f.arrivedAt);
+  // ponytail: "morning" = before noon; a second arrival the same day (after going down) must not turn evening checks into morning ones.
+  const morning = todays.filter(c => new Date(c.at).getHours() < 12 && (!f.arrivedAt || c.at < f.arrivedAt));
   const steps: Step[] = [];
   steps.push(morning.length
     ? { id: 'morning', state: 'done', title: `Morning check · ${hhmm(Math.min(...morning.map(c => c.at)))}`, sub: morning.every(c => c.verdict === 'ok') ? `${morning.length === s.people.length ? 'Everyone' : `${morning.length} of ${s.people.length}`} OK${morning[0].altM ? ` at ${morning[0].altM.toLocaleString('en')} m` : ''}.` : 'Someone was not OK: see the people below.' }

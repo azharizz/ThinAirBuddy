@@ -30,8 +30,9 @@ export async function flush(jobs: Job[], deps: { sync: SyncPort; connectivity: C
       } else await deps.sync.put(j.path!, { ...j.data, updatedAt: deps.now() });
       byId.set(j.id, { ...j, state: 'sent', sentAt: deps.now() });
       sent++;
-    } catch {
+    } catch (e) {
       byId.set(j.id, { ...j, state: 'failed', tries: j.tries + 1 });
+      if ((e as Error)?.message === 'timeout') break; // signal too weak right now: the rest waits for the next pass
     }
   }
   return { jobs: [...byId.values()], answers, online, sent };

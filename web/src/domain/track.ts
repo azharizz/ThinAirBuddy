@@ -119,9 +119,11 @@ export function signalSpots(trail: TrackPt[]): TrackPt[] {
 }
 
 /** The ~150-token text the models see. Never raw points. */
+/** Signed metres as words: a small model misreads "gain -261 m" as a climb. */
+const updown = (m: number) => m > 0 ? `went up ${m} m` : m < 0 ? `went down ${-m} m` : 'same altitude';
 export function factsText(f: TrackFacts): string {
   const n = f.nights.slice(-3).map(x => `${x.date.slice(5)} ${x.sleepAltM} m`).join(', ');
-  return [n && `slept at: ${n}`, f.curAltM != null && `now ${f.curAltM} m`, f.gainTodayM != null && `gain since last night ${f.gainTodayM} m`,
-    f.gain2DaysM != null && `gain in 2 days ${f.gain2DaysM} m`, f.hoursAtCurrentAlt != null && `${f.hoursAtCurrentAlt} h at this altitude`,
+  return [n && `slept at: ${n}`, f.curAltM != null && `now ${f.curAltM} m`, f.gainTodayM != null && `${updown(f.gainTodayM)} since last night`,
+    f.gain2DaysM != null && `${updown(f.gain2DaysM)} in 2 days`, f.hoursAtCurrentAlt != null && `${f.hoursAtCurrentAlt} h at this altitude`,
     `rest nights ${f.restNights}`].filter(Boolean).join('; ');
 }

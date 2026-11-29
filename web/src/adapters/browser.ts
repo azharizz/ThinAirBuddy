@@ -1,4 +1,7 @@
 import type { ConnectivityPort, InferencePort, StoragePort, SyncPort } from '../ports';
+/** Set while wiping the device (Start fresh): no tab may save its in-memory state back before it reloads. */
+let frozen = false;
+export const freezeStorage = () => { frozen = true; };
 
 /** Real check: a tiny no-cache request with a short timeout. navigator.onLine is not trusted. */
 export class FetchConnectivity implements ConnectivityPort {
@@ -11,7 +14,7 @@ export class FetchConnectivity implements ConnectivityPort {
 
 export class LocalStorage implements StoragePort {
   load<T>(k: string) { try { const v = localStorage.getItem(`tab:${k}`); return v == null ? undefined : (JSON.parse(v) as T); } catch { return undefined; } }
-  save(k: string, v: unknown) { try { localStorage.setItem(`tab:${k}`, JSON.stringify(v)); } catch { /* storage full or blocked */ } }
+  save(k: string, v: unknown) { if (frozen) return; try { localStorage.setItem(`tab:${k}`, JSON.stringify(v)); } catch { /* storage full or blocked */ } }
 }
 
 /** DEMO mode only (no Firebase project): a "cloud" shared by the tabs of this browser, so the follow page in another

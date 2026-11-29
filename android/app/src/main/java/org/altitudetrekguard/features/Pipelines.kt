@@ -67,7 +67,8 @@ suspend fun flush(jobs: List<Job>, sync: SyncPort, connectivity: ConnectivityPor
                 answers += Answer(j.id, j.qText!!, r.data!!.s("answer")!!, r.data.s("caution")!!, r.places.mapNotNull { it.uri }, now())
             } else @Suppress("UNCHECKED_CAST") sync.put(j.path!!, (j.data!!.toAny() as Map<String, Any?>) + ("updatedAt" to now()))
             byId[j.id] = j.copy(state = "sent", sentAt = now()); sent++
-        } catch (e: Exception) { byId[j.id] = j.copy(state = "failed", tries = j.tries + 1) }
+        } catch (e: Exception) { byId[j.id] = j.copy(state = "failed", tries = j.tries + 1)
+            if (e is kotlinx.coroutines.TimeoutCancellationException) break } // signal too weak right now: the rest waits for the next pass
     }
     return FlushResult(byId.values.toList(), answers, true, sent)
 }

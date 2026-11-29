@@ -257,7 +257,7 @@
   .porter{font-size:22px;font-weight:800;line-height:1.3}
   .mascot-m{display:block}
   /* ===== demo simulator: outside the app UI (own dark rail) ===== */
-  body.sim-open{padding-right:320px} @media (max-width:820px){body.sim-open{padding-right:0}}
+  body.sim-open{padding-right:320px} body.sim-open .shell .overlay{right:320px} @media (max-width:820px){body.sim-open{padding-right:0} body.sim-open .shell .overlay{right:0}}
   .sim{position:fixed;top:0;right:0;bottom:0;width:320px;z-index:50;overflow:auto;background:#141b2d;color:#d8deea;font:12.5px/1.45 var(--f),Menlo,monospace;padding:12px 12px 24px;border-left:1px solid #2a3450;box-shadow:-8px 0 24px #0003}
   .sim-h{display:flex;justify-content:space-between;align-items:center} .sim-h b{font-size:14px;color:#fff;margin-right:8px} .sim-h span{white-space:nowrap;font-size:10px;text-transform:uppercase;letter-spacing:.08em;background:var(--sun);color:#4a3200;border-radius:999px;padding:2px 7px;font-weight:800}
   .sim-h button{background:#232c44;border:0;color:#d8deea;border-radius:8px;width:28px;height:28px;cursor:pointer}
@@ -271,6 +271,10 @@
   .sim select{width:100%;background:#232c44;color:#e6ebf5;border:1px solid #33405f;border-radius:8px;padding:5px;font:inherit}
   .sim input[type=range]{flex:1;accent-color:var(--sun)}
   .sim-mut{color:#8f9ab3}
+  .sim-stage{display:flex;gap:8px;align-items:center;margin:14px 0 2px;padding:7px 8px;border-radius:8px;background:#1d2640;color:#fff;font-weight:700;font-size:12.5px}
+  .sim-stage>b{flex:none;width:20px;height:20px;border-radius:50%;background:#f6c344;color:#141a2b;display:grid;place-items:center;font-size:11px}
+  .sim-stage span{display:block;font-weight:400;font-size:11px;color:#8f9ab3}
+  .sim-stage+section{border-top:0}
   .sim-out dl{margin:0;display:grid;grid-template-columns:86px 1fr;gap:4px 8px} .sim-out dt{color:#8f9ab3} .sim-out dd{margin:0;color:#fff;word-break:break-word}
   .sim-tab{position:fixed;right:0;top:40%;z-index:50;writing-mode:vertical-rl;background:#141b2d;color:#fff;border:0;border-radius:10px 0 0 10px;padding:12px 7px;font:700 12.5px var(--f);cursor:pointer;display:flex;gap:6px;align-items:center;box-shadow:-4px 0 14px #0003}
   /* ===== mascot moods (ui/Mascot.tsx): one drawing, a loop per feeling ===== */

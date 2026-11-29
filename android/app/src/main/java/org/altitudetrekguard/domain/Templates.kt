@@ -5,12 +5,12 @@ object Templates {
     private val T = mapOf(
         "en" to mapOf(
             "ok" to ("OK to continue" to "No altitude sickness by the score. Drink, eat, go slow, and check again this evening or tomorrow morning."),
-            "no_higher" to ("Don't go higher. Rest." to "This is altitude sickness. Stay at this altitude or lower, rest, drink, and check again in 4 hours. If it gets worse, go down."),
+            "no_higher" to ("Don't go higher. Rest" to "This is altitude sickness. Stay at this altitude or lower, rest, drink, and check again in 4 hours. If it gets worse, go down."),
             "go_down" to ("Go down now" to "This is a danger sign. Go down now, even at night if it is safe to walk. Do not go alone. Even 300 to 1,000 m lower helps a lot."),
         ),
         "es" to mapOf(
             "ok" to ("Puedes continuar" to "Sin mal de altura según la puntuación. Bebe, come, ve despacio y revisa otra vez esta tarde o mañana temprano."),
-            "no_higher" to ("No subas más. Descansa." to "Es mal de altura. Quédate a esta altura o más abajo, descansa, bebe y revisa otra vez en 4 horas. Si empeora, baja."),
+            "no_higher" to ("No subas más. Descansa" to "Es mal de altura. Quédate a esta altura o más abajo, descansa, bebe y revisa otra vez en 4 horas. Si empeora, baja."),
             "go_down" to ("Baja ahora" to "Es una señal de peligro. Baja ahora, incluso de noche si es seguro caminar. No vayas solo. Bajar 300 a 1.000 m ayuda mucho."),
         ),
     )

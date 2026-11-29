@@ -59,7 +59,7 @@ class TrekApp(
     fun planToday() = planTodayIndex()?.let { state.plan!!.days[it] }
     fun altNow(): Int? = facts().curAltM ?: planToday()?.altM
     /** Where we are, from GPS: a known place within 2.5 km, else "near X" within 8 km; the plan only when there is no GPS at all. */
-    fun placeHere(): String? { val h = pos ?: state.trail.lastOrNull() ?: return planToday()?.place
+    fun placeHere(): String? { val h = pos ?: state.trail.lastOrNull() ?: return null /* no fix: never claim a place from the plan */
         return nameOf(h) ?: placeName(h.lat, h.lng, named(), routes, 8000.0)?.let { "near $it" } }
     /** A GPS fix must be near the trip (<= 50 km from a known trip place) to go into an evacuation message. */
     fun usablePos(): TrackPt? { val p = pos ?: return null; val pts = named(); return if (pts.isNotEmpty() && pts.minOf { haversineM(p.lat, p.lng, it.second.lat!!, it.second.lng!!) } <= 50_000) p else null }
@@ -124,7 +124,7 @@ class TrekApp(
         queueCheck(rec, person)
         return rec
     }
-    fun evacSms(c: CheckRec, p: Person) = smsEncode(state.groupCode, p.code, c.verdict, c.total, c.flags, c.lat, c.lng, c.at, c.altM)
+    fun evacSms(c: CheckRec, p: Person) = smsEncode(state.groupCode, p.code, c.verdict, if (c.unscored) null else c.total, c.flags, c.lat, c.lng, c.at, c.altM)
     fun queueCheck(rec: CheckRec, person: Person) {
         val tid = state.tripId; val name = if (state.shareNames) person.name.substringBefore(' ') else null
         val data = buildJsonObject {
@@ -155,7 +155,7 @@ class TrekApp(
         set { it.copy(descent = Descent(personId, now(), start, target, night?.let(::nameOf) ?: d?.name, d?.lat, d?.lng, d?.estDownMin, now() + 30 * 60_000)) }
     }
     fun descentRecheck(how: String) { val d = state.descent ?: return; set { it.copy(descent = d.copy(nextAt = now() + 30 * 60_000)) }; addEvent("symptom", "30-min re-check during descent: $how", "code") }
-    fun endDescent() = set { it.copy(descent = null) }
+    fun endDescent() = set { it.copy(descent = null, descentEndedAt = now()) }
     data class Progress(val cur: Int, val done: Int, val need: Int, val pct: Int, val arrived: Boolean)
     fun progress(): Progress? { val d = state.descent ?: return null; val cur = facts().curAltM ?: d.startAltM; val need = maxOf(1, d.startAltM - d.targetAltM); val done = maxOf(0, d.startAltM - cur)
         return Progress(cur, done, need, minOf(100, 100 * done / need), cur <= d.targetAltM) }

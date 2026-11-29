@@ -58,7 +58,7 @@ export function NightsMini({ nights, tonight }: { nights: Night[]; tonight: numb
 export function HistChart({ checks }: { checks: CheckRec[] }) {
   const L = [...checks].sort((a, b) => a.at - b.at).slice(-8);
   if (!L.length) return null;
-  return <div className="hist">{L.map(c => <div key={c.id}><b style={{ color: c.unscored ? 'var(--r-ink)' : 'var(--ink)', fontSize: 13 }}>{c.unscored ? '!' : c.total}</b><i style={{ height: c.unscored ? 60 : 6 + c.total * 4.5, background: c.unscored ? 'var(--r)' : scoreCol(c.total) }} title={c.unscored ? 'red flag: not scored' : undefined} />{hhmm(c.at)}<br />{c.altM ? `${(c.altM / 1000).toFixed(2)} km` : ''}</div>)}</div>;
+  return <div className="hist">{L.map(c => <div key={c.id}><b style={{ color: c.unscored ? 'var(--r-ink)' : 'var(--ink)', fontSize: 13 }}>{c.unscored ? '!' : c.total}</b><i style={{ height: c.unscored ? 60 : 6 + c.total * 4.5, background: c.unscored ? 'var(--r)' : scoreCol(c.total) }} title={c.unscored ? 'red flag: not scored' : undefined} />{hhmm(c.at)}<br />{c.altM ? `${c.altM.toLocaleString('en')} m` : ''}</div>)}</div>;
 }
 
 type MapOpts = { trail: TrackPt[]; help?: Place[]; plan?: { lat: number; lng: number; name: string }[]; down?: { target: { lat: number; lng: number; name: string | null } | null }; label?: (p: { lat: number; lng: number }) => string | null; lastOnly?: boolean };

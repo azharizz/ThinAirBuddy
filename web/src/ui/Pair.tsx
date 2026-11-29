@@ -44,10 +44,10 @@ export function Pair() {
     <h3 style={{ margin: '6px 2px 8px' }}>Following on the web · {nf}</h3>
     {nf ? s.followers.map(f => <div className="mem" key={f.id}><span className="tile t-cloud"><Ic n="eye" s={17} /></span><div className="grow"><b>{f.role === 'agency' ? 'Agency office' : f.role === 'family' ? 'Family' : 'Friend'}</b> <span className="mut">({f.lang === 'es' ? 'Spanish' : 'English'})</span>
       <div className="mut">{s.lastSync ? `has updates up to ${hhmm(s.lastSync)}${s.lastSyncPlace ? ` · ${s.lastSyncPlace}` : ''}` : 'joined · waiting for the first update'}</div></div><span className={`dv2 ${waiting ? 'no' : 'ok'}`}>{waiting ? `${waiting} waiting` : 'up to date'}</span></div>)
-      : <div className="mem"><span className="tile t-mute"><Ic n="eye" s={17} /></span><div className="grow mut">Family and the agency scan your follow code once, at home or here. They appear here after the next signal.</div><button className="btn sm" onClick={showFollow}><Ic n="qr" s={14} /> Show</button></div>}
+      : <div className="mem"><span className="tile t-mute"><Ic n="eye" s={17} /></span><div className="grow mut">Family and the agency scan your follow code once, at home or here. They appear here after the next signal.</div><button className="btn sm" onClick={showFollow}><Ic n="qr" s={14} /> Follow code</button></div>}
     <div className="row" style={{ gap: 6, margin: '4px 0 10px', flexWrap: 'wrap' }}>
-      <button className="btn sm ghost" onClick={showFollow}><Ic n="qr" s={14} /> Follow code</button>
-      <button className="btn sm ghost" onClick={() => sheet(<Scanner />)}><Ic n="camera" s={14} /> Scan (result or plan)</button></div>
+      {nf > 0 && <button className="btn sm ghost" onClick={showFollow}><Ic n="qr" s={14} /> Follow code (add someone)</button>}
+      <button className="btn sm ghost" onClick={() => sheet(<Scanner />)} title="A self-check result from an own phone, or a plan from the laptop"><Ic n="camera" s={14} /> Scan a code</button></div>
     <div className="card flat"><label className="row" style={{ gap: 8 }}><input type="checkbox" checked={s.shareNames} onChange={e => app.setShareNames(e.target.checked)} /><span className="grow"><b>Show first names to followers</b><div className="mut">Off: followers see person codes (P1, P2…).</div></span></label>
       <div className="mut" style={{ marginTop: 6 }}><b style={{ color: 'var(--ink)' }}>Followers see</b> scores, last position, evacuation requests. <b style={{ color: 'var(--ink)' }}>Never</b> medicines, people's own words or the GPS trail.</div></div>
   </>;

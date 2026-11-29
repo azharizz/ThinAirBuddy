@@ -1,7 +1,7 @@
 // ① PLAN (optional, never blocks Today; PRODUCT.md §6.9 F1/F3): pick a route (1 tap), type days by hand (no AI),
 // or "Fill from text" (cloud with signal, Nano offline). The chart flags days that break the ascent rules.
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { KINDS, planWarnings, type Kind } from '../domain/plan';
+import { KINDS, lookupPlace, planWarnings, type Kind } from '../domain/plan';
 import type { Lang } from '../domain/templates';
 import { encodePlan } from '../features/pairing';
 import { MapGuard, PlanChart } from './charts';
@@ -38,12 +38,14 @@ export function Plan({ wide, focus }: { wide?: boolean; focus?: string }) {
   const src = (d: { src: string }) => d.src === 'ai_device' ? <Badge source="device" short={!wide} /> : d.src === 'ai_cloud' ? <Badge source="cloud" short={!wide} /> : <Badge source={d.src === 'route' ? 'route' : 'manual'} />;
   const editor = <>
     <div className="seg">{(Object.keys(KINDS) as Kind[]).map(k => <button key={k} className={kind === k ? 'on' : ''} onClick={() => setSel(k)}><span className="e"><Ic n={KINDS[k].icon} s={20} /></span>{KINDS[k].label}</button>)}</div>
-    <div className="mut" style={{ fontSize: 12, margin: '2px 2px 6px' }}>{KINDS[kind].hint}{p && ` Start: ${p.start.place}, ${p.start.altM.toLocaleString('en')} m.`}</div>
+    <div className="mut" style={{ fontSize: 12, margin: '2px 2px 6px' }}>{KINDS[kind].hint}</div>
     <div className="chips">{KINDS[kind].routes.map(n => <button key={n} className={p?.route === n ? 'on' : ''} onClick={() => app.pickRoute(n)}>{n}</button>)}</div>
     {p && <div className="card" style={{ padding: '10px 10px 8px' }}><PlanChart start={p.start.altM} days={p.days} w={w} wide={wide} />
       <div className="grid-2" style={{ marginTop: 6 }}>
-        <div><label className="fl">First night (start date)</label><input className="f" type="date" value={p.startDate ?? ''} onChange={e => app.setStartDate(e.target.value || null)} /></div>
+        <div><label className="fl">Start place (the night before day 1)</label><input className="f" value={p.start.place} placeholder="e.g. Lukla" onChange={e => { const g = lookupPlace(e.target.value); app.setStart({ place: e.target.value, altM: g?.altM ?? p.start.altM }); }} /></div>
         <div><label className="fl">Start altitude (m)</label><input className="f" type="number" value={p.start.altM} onChange={e => app.setStart({ ...p.start, altM: parseInt(e.target.value) || 0 })} /></div>
+        <div><label className="fl">First night (start date)</label><input className="f" type="date" value={p.startDate ?? ''} onChange={e => app.setStartDate(e.target.value || null)} /></div>
+        <div className="mut" style={{ fontSize: 11, alignSelf: 'end', paddingBottom: 8 }}>Known places fill their altitude by themselves.</div>
       </div>
       <div className="mut" style={{ fontSize: 11, marginTop: 4 }}>The start date tells followers where you should be each night ("overdue" after {app.rules.followers.overdueHours} h of silence).</div>
     </div>}
@@ -84,7 +86,7 @@ const FragmentRow = ({ children }: { children: React.ReactNode }) => <>{children
 
 function People() {
   const [app, s] = useApp();
-  const [name, setName] = useState(''), [age, setAge] = useState(''), [lang, setLang] = useState<Lang>('en'), [meds, setMeds] = useState(''), [device, setDevice] = useState<'none' | 'companion' | 'this'>('none');
+  const [name, setName] = useState(''), [age, setAge] = useState(''), [lang, setLang] = useState<Lang>('en'), [meds, setMeds] = useState(''), [device, setDevice] = useState<'none' | 'companion' | 'this'>(s.people.some(p => p.device === 'this') ? 'none' : 'this'); // the first person is usually the one holding this phone
   function add() {
     if (!name.trim()) return;
     app.addPerson({ name: name.trim(), age: parseInt(age) || null, lang, meds: meds.trim(), notes: '', device });
