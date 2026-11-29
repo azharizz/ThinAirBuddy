@@ -1,82 +1,75 @@
-# Altitude Trek Guard
+# Thin Air Buddy
 
-**Know when to go down, even with no signal.**
+**Altitude sickness checks, even with no signal.**
 
-Up to 30–40% of trekkers above 4,000 m get altitude sickness. The cure is simple: go down. People still die because the decision happens at night, days from a road, with no signal, and the sick person can't judge themselves (brain swelling causes confusion).
+Up to 30–40% of trekkers above 4,000 m get altitude sickness. The cure is simple: go down. People still die because the decision happens at night, days from a road, with no signal, and the sick person can't judge themselves (brain swelling causes confusion). Guides already check their clients twice a day, on paper. Thin Air Buddy makes that check offline, consistent, multilingual and shareable.
 
-Altitude Trek Guard is a hybrid-AI guard for anyone trekking above 2,500 m: a solo hiker, friends, or a guide with a group. One role (whoever holds the phone), one loop, 4 screens:
+It is a hybrid-AI buddy for anyone sleeping high: on foot (trek), by road or rail, or on a day trip up. **Today is home**; everything else starts from it:
 
 ```
-① Setup (online, once) → ② Today → ③ Check a person → ④ Result → back to ② Today
-                                              🟠 sets a re-check alarm
-                                              🔴 Go Down plan + the way down on the map + evacuation message
-[background, whenever there is signal] the outbox sends everything automatically
+                     ┌──────── Plan (optional: route / manual / AI fill) ───────┐
+                     ↓                                                           │
+open app ──→ TODAY (where you are, tonight's sleeping altitude, one NEXT button, the day as a timeline)
+               │                              ↑ (automatic) GPS track + signal log, all day, no internet
+               ↓
+            CHECK anyone ──→ RESULT ──green/amber──→ back to Today (amber sets the night re-check alarm)
+                                   └──red──→ GOING DOWN (way down = own track reversed, oxygen time left, incident log, handover card)
+[whenever there is signal] outbox sends (evacuation first) → web FOLLOW page; the cloud re-checks the plan, writes summaries, drafts the incident report
+[pairing, offline] QR: follow link for family/agency · join code for a trekker's own phone · their self-check back by QR
 ```
 
-Built for **#BuildHybridAI 2026** with **Firebase AI Logic** hybrid inference: Gemini Nano on the device, Gemini in the cloud. **Web (Chrome desktop) + Android.**
+Built for **#BuildHybridAI 2026** with **Firebase AI Logic** hybrid inference: Gemini Nano on the device, Gemini in the cloud. **Android (on the trail) + Web (plan at home, follow dashboard, full laptop demo).**
 
-## Why hybrid (and why AI never decides)
+## Why hybrid, and why AI never decides
 
-| | Where | Why |
+| Job | Where (mode) | Why |
 |---|---|---|
-| Read the person's own words → 4 Lake Louise symptoms (JSON) | **Gemini Nano, on the device only** (`ONLY_ON_DEVICE` + our own guard) | No signal at altitude; health words are private |
-| One follow-up question when the words are vague | Gemini Nano, on the device only | Same |
-| Explain the result in plain words (EN/ES) | Gemini Nano first (`PREFER_ON_DEVICE`), fixed text if slow | Only the decision goes in, never names or words |
-| **The decision**: Lake Louise score, danger signs, guided walk and breathing tests, ascent-plan rules, how far to go down | **Code** (`domain/engine`) from published guidelines | Testable, explainable, identical on web and Android, works with no AI at all |
-| Build the Trek Pack from an itinerary (≤ 3 rounds) | **Cloud Gemini + Google Maps grounding** (`ONLY_IN_CLOUD`) | Live place data; sees only the itinerary |
-| Medicine questions | **Cloud Gemini + Google Search grounding**, queued until signal | Never answered on the device |
-| Scores + evacuation request (SMS-size, with GPS) | Outbox → Firestore → the contact's private link | Sent automatically when signal returns |
+| The person's own words → 4 Lake Louise symptoms (JSON), one follow-up, the plain-words explanation, incident-log events, the handover card | **Gemini Nano only** (`ONLY_ON_DEVICE` + our own guard against SDK#10635) | Health words are private; no signal up there. No Nano → tap form / fixed text, **never** a silent cloud call |
+| Plan from typed or spoken text | `PREFER_IN_CLOUD`: cloud with signal, Nano offline | No health data; the AI only names places, the offline gazetteer gives the altitudes, unknown ones stay blank |
+| Plan re-check (Maps grounding), medicine answers (Search grounding), follower summaries in their language, trip review, incident-report draft | `ONLY_IN_CLOUD`, automatically when signal returns | Needs live data or a bigger model; gets only code-assembled facts (codes, scores, places), never names, words or the trail |
+| **Every decision**: Lake Louise score, red flags, walk/breath tests, ascent rules, sleeping altitude from the GPS track, descent target and ETA, oxygen time left, reminders, the Next button | **Fixed code** (`domain/`), same golden tests on web and Android | Testable, explainable, works with no AI at all |
 
-**AI call budget (measured, see PRODUCT.md §2.2):** at most 3 Nano calls per check (usually 2), prompts ≤ ~1,000 tokens, model warmed at app start. Danger words are found by code *before* any AI call, so a red flag never waits for the model. If Nano is missing or slow, a 4-question tap form gives the same score.
-
-## What's in the repo
-
-```
-shared/            one source of truth for both platforms
-  rules/defaults.json     thresholds, red-flag words, call budget, routing policy (Remote Config can override)
-  prompts/pack.json       prompt pack       schemas/*.json   JSON schemas (same on device and cloud)
-  fixtures/setA..E        evaluation sets (PRODUCT.md §7)     demo/ebc-pack.json  hand-made Everest Base Camp demo pack
-web/               TypeScript + React + Vite PWA (Chrome desktop on-device Nano; offline via service worker)
-  src/domain/engine.ts    the rules engine       src/features/  router, check pipeline, pack agent, outbox, app
-  src/ui/                 Setup, Today, Check, Result, MapView (MapLibre + PMTiles), Receiver, Eval
-android/           Kotlin + Jetpack Compose (Gemini Nano via AICore), same engine in domain/Engine.kt
-tools/             bench-nano.js (Nano latency benchmark), build-map.sh (offline map file)
-firestore.rules    trips/{t-<20 hex>}: person codes, scores, red-flag ids and GPS only
-```
+`PREFER_ON_DEVICE` is never used: its silent cloud fallback is exactly what health text must never get. **Call budget:** ≤ 3 Nano calls per check (usually 2), prompts ≤ ~1,000 tokens, the GPS track reaches a model only as ~150 tokens of "track facts". Red-flag words are found by code before any AI call. The "Where AI ran" panel (code icon, top right) lists every call, where it ran and why.
 
 ## Run it
 
-**Web**
+**Web** (Chrome desktop; on-device Gemini Nano where available)
 ```bash
 cd web && npm install
-npm test            # 170 tests: rules engine on fixtures B–E + pipeline guarantees
+npm test            # 193 tests: rules + oxygen + track facts + plan + pairing + pipeline guarantees
 npm run dev         # http://localhost:5173
 ```
-Without `web/.env.local` the app runs in **DEMO mode**: canned AI (badged "demo"), no cloud. To use Firebase, copy `web/.env.example` to `web/.env.local` and fill in a Firebase web app config + reCAPTCHA Enterprise key, and register the App Check debug token.
+The Firebase project is **thinairbuddy** (config in `web/.env.local`, never committed): every AI answer is real Gemini (Nano on the device via Chrome's built-in model, Gemini in the cloud via Firebase AI Logic) and the outbox writes to real Firestore. Without the config there is no AI at all (tap form only), never canned answers. The **Simulator** rail (right edge, outside the app UI) changes only the inputs a laptop can't produce: clock, GPS walk, losing signal, night low, oxygen gauge reads, the synthetic people and their words; it can also break the real AI on purpose (no Nano, slow or failing cloud) to show the fallbacks. Its "What the code did" block shows the real reaction. The project stays on the free Spark plan: Maps/Search grounding isn't included there (429), so the plan re-check and medicine answers are asked without the tool and shown with "no sources". The giraffe's moods (idle, happy, worried, alarm, cold, sleepy, thinking, listening) follow the app's state; `#/mascots` shows them all.
 
-**Android**
+**Android** (Kotlin + Jetpack Compose)
 ```bash
 cd android
-export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home   # or your JDK 17+
-./gradlew testDebugUnitTest assembleDebug     # 11 tests on the same shared fixtures
+export JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home   # any JDK 17+
+./gradlew testDebugUnitTest assembleDebug     # 19 tests on the same shared files
 ```
-Without `android/app/google-services.json` it runs in DEMO mode. On-device Gemini Nano needs a supported phone (Pixel 10/11, Galaxy S26+…); other phones use the tap form offline and the cloud when online.
+Without `android/app/google-services.json` it runs in DEMO mode (Plan → Load Dawa's group). On-device Gemini Nano needs a supported phone (Pixel 10/11, Galaxy S26+…); other phones use the tap form offline. The package name is still `org.altitudetrekguard` (the old working name).
 
-**Firebase project** (once): enable Firebase AI Logic (Gemini Developer API), App Check (reCAPTCHA Enterprise for web, Play Integrity for Android), Anonymous Auth, Firestore, Remote Config, Hosting. Then `firebase deploy --only firestore:rules,hosting` from the repo root after `npm run build` in `web/`.
+**Firebase project** (once): enable AI Logic (Gemini Developer API), App Check (reCAPTCHA Enterprise / Play Integrity), Anonymous Auth, Firestore, Remote Config, Hosting; then `firebase deploy --only firestore:rules,hosting` after `npm run build` in `web/`.
 
-**Offline map file** (optional): `tools/build-map.sh` extracts OpenStreetMap vector tiles for the trek's bounding box into `web/public/maps/trek.pmtiles` (Setup downloads it into the browser cache). Without it, the map still shows the route, places, your GPS trail and the way down on a plain background.
+## What's in the repo
+```
+shared/   one source of truth for both platforms: rules/defaults.json (thresholds, routing policy; Remote Config overrides),
+          prompts/pack.json, schemas/*.json (same on device and cloud), routes/routes.json (routes + offline gazetteer),
+          fixtures/setA..E (evaluation), demo/ebc-pack.json (clinics/helipads for the demo route)
+web/      src/domain   engine (score, red flags, tests), plan, oxygen, track (track facts), history (opening question)
+          src/features app controller, check pipeline, inference router, outbox, today (Next + timeline), pairing (QR), weather, demo
+          src/ui       Today, Plan, Check, Result, Down, Pair, Follow (web), Eval
+android/  same domain in domain/{Engine,V3}.kt, controller in features/TrekApp.kt, Compose UI in ui/MainActivity.kt
+mock/     the clickable UX mock (no backend) the apps were built from
+```
 
 ## Evaluation
-
-* **Unit tests (both platforms, same files):** set C ascent-plan rules (25 itineraries), set D verdicts / guided tests / descent / SMS, set B red-flag words found by code (30 signs + 30 decoys), set E medicine-question routing (30).
-  *Honest note:* the red-flag word list and set B were written together, so 100% on set B by code alone is a regression test, not a measurement. The measurement is the eval page below.
-* **Eval page** (`#/eval` in the web app): runs set A (60 symptom descriptions, EN/ES) and set B through Gemini Nano and through cloud Gemini via Firebase AI Logic, and reports per-symptom accuracy, Lake Louise total within ±1, AMS agreement, red-flag recall and latency (p50/p95), downloadable as JSON.
-* **Benchmark** (`tools/bench-nano.js`, Chrome 156, 2026-11-24): 267 tokens 0.8 s → 2,096 tokens 3.9 s → 5,162 tokens 9.8 s; the needle was found 3/3 up to ~3,100 tokens and 1/3 at ~5,200; `clone()` 0.7–0.9 s vs 1.7 s new session; first call 7.8 s cold. These numbers set the token budget and the warm-up.
+* **Golden tests, both platforms:** ascent-plan rules incl. rest days, vehicle jumps and day visits (sets C, M), verdicts/tests/SMS (D), oxygen incl. cold correction and leak detection (H, L), opening question from history (K), sleeping altitude, arrival, ETA and nearest signal from a replayed track (G), red-flag words (B), medicine routing (E).
+* **Eval page** (`#/eval`): runs set A (60 symptom descriptions, EN/ES) and set B through Gemini Nano and cloud Gemini via Firebase AI Logic: per-symptom accuracy, Lake Louise ±1, red-flag recall, latency.
+* **Benchmark** (`tools/bench-nano.js`, Chrome, 2026-11-24): 267 tokens 0.8 s → 5,162 tokens 9.8 s; first call 7.8 s cold. These set the token budget and the warm-up.
 
 ## Safety
+Decision support based on published guidelines (WMS 2024; 2018 Lake Louise AMS score). **Not a medical device.** The app only ever says *OK to continue*, *don't go higher* or *go down now*, always shows the rule that fired, never sets an oxygen flow or a dose, and oxygen never turns a red verdict green. All data in this repo is synthetic.
 
-Decision support based on published guidelines (Wilderness Medical Society; 2018 Lake Louise AMS score). **Not a medical device.** The app only ever says *OK to continue*, *don't go higher*, or *go down now*; it can make the cautious call stricter, never looser, and always shows which rule fired. All data in this repo is synthetic. The demo pack's coordinates are approximate and not for navigation.
-
-## License
-
-Apache-2.0. Map data © OpenStreetMap contributors.
+## Credits
+Apache-2.0. Place data © OpenStreetMap contributors. Weather: [Open-Meteo](https://open-meteo.com) (CC BY 4.0). QR: qrcode-generator (MIT), ZXing (Apache-2.0).

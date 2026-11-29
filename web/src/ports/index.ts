@@ -14,6 +14,7 @@ export interface InferencePort {
 /** Cloud sync (Firestore). */
 export interface SyncPort {
   put(path: string, data: object): Promise<void>;
+  get(path: string): Promise<Record<string, unknown> | null>;
   list(collection: string): Promise<Record<string, unknown>[]>;
 }
 /** Real internet check, never navigator.onLine. */

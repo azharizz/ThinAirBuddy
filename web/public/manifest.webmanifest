@@ -1,9 +1,10 @@
 {
-  "name": "Altitude Trek Guard",
-  "short_name": "Trek Guard",
+  "name": "Thin Air Buddy",
+  "short_name": "Thin Air Buddy",
+  "description": "Altitude sickness checks, even with no signal.",
   "start_url": "/#/today",
   "display": "standalone",
-  "background_color": "#F4F1EA",
-  "theme_color": "#13212E",
-  "icons": [{ "src": "/pika.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+  "background_color": "#eef4f8",
+  "theme_color": "#27375a",
+  "icons": [{ "src": "/mascot/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
 }

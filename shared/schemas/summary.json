@@ -1,0 +1,5 @@
+{
+  "type": "object",
+  "properties": { "text": { "type": "string", "maxLength": 700 } },
+  "required": ["text"]
+}

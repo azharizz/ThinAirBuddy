@@ -4,7 +4,7 @@
 import type { InferenceRouter } from './inferenceRouter';
 import type { ConnectivityPort, SyncPort } from '../ports';
 
-export type JobType = 'evac' | 'check' | 'question' | 'trip';
+export type JobType = 'evac' | 'check' | 'question' | 'trip' | 'event';
 export type Job = { id: string; type: JobType; createdAt: number; path?: string; data?: object; question?: { text: string; lang: string }; state: 'waiting' | 'sent' | 'failed'; tries: number; sentAt?: number };
 export type Answer = { id: string; question: string; answer: string; caution: string; sources: { title?: string; uri?: string }[]; at: number };
 

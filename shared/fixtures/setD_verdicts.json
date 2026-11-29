@@ -34,7 +34,7 @@
     { "id": "N06", "s": [2, 2, 2, 0], "hints": [], "codeFlags": ["ataxia"], "expect": false }
   ],
   "sms": [
-    { "id": "S01", "evac": { "trip": "t-0123456789abcdef0123", "person": "P2", "verdict": "go_down", "total": 7, "flags": ["ataxia"], "lat": 27.89204, "lng": 86.83102, "at": 1764300000000 }, "expect": "ATG EVAC t-0123456789abcdef0123 P2 GO_DOWN LLS7 ataxia 27.8920,86.8310 0320Z" }
+    { "id": "S01", "evac": { "trip": "t-0123456789abcdef0123", "person": "P2", "verdict": "go_down", "total": 7, "flags": ["ataxia"], "lat": 27.89204, "lng": 86.83102, "at": 1764300000000 }, "expect": "TAB EVAC t-0123456789abcdef0123 P2 GO_DOWN LLS7 ataxia 27.8920,86.8310 0320Z" }
   ],
   "descent": [
     { "id": "E01", "about": "last OK check altitude wins when at least 300 m lower", "currentAltM": 4940, "okAlts": [4410, 3440], "packSleepAlts": [1400, 2610, 3440, 3867, 4410, 4940], "expect": 4410 },

@@ -1,0 +1,8 @@
+{
+  "type": "object",
+  "properties": {
+    "summary": { "type": "string", "maxLength": 600 },
+    "lines": { "type": "array", "maxItems": 30, "items": { "type": "string", "maxLength": 200 } }
+  },
+  "required": ["summary", "lines"]
+}

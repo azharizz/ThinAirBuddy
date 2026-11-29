@@ -1,0 +1,18 @@
+{
+  "type": "object",
+  "properties": {
+    "events": {
+      "type": "array", "maxItems": 5,
+      "items": {
+        "type": "object",
+        "properties": {
+          "type": { "type": "string", "enum": ["oxygen", "symptom", "medicine", "walking", "other"] },
+          "detail": { "type": "string", "maxLength": 120 },
+          "minutesAgo": { "type": ["integer", "null"], "minimum": 0, "maximum": 720 }
+        },
+        "required": ["type", "detail", "minutesAgo"]
+      }
+    }
+  },
+  "required": ["events"]
+}

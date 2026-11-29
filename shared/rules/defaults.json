@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "lls": {
     "amsMin": 3,
     "headacheMin": 1,
@@ -33,7 +33,8 @@
   },
   "recheckHours": {
     "no_higher": 4,
-    "ok": 12
+    "ok": 12,
+    "go_down": 0.5
   },
   "tokenBudget": 1000,
   "callBudget": {
@@ -41,7 +42,7 @@
     "setup": 3
   },
   "timeouts": {
-    "deviceMs": 4000,
+    "deviceMs": 8000,
     "cloudMs": 8000
   },
   "accuracyBarPoints": 3,
@@ -63,7 +64,7 @@
       "model": "cloudLite"
     },
     "explain": {
-      "sensitive": false,
+      "sensitive": true,
       "cloudOnly": false,
       "schema": "explain",
       "model": "cloudLite"
@@ -99,6 +100,49 @@
       "cloudOnly": true,
       "schema": "itinerary",
       "model": "cloudAgent"
+    },
+    "planFill": {
+      "sensitive": false,
+      "cloudOnly": false,
+      "schema": "planFill",
+      "model": "cloudLite"
+    },
+    "incident": {
+      "sensitive": true,
+      "cloudOnly": false,
+      "schema": "incident",
+      "model": "cloudLite"
+    },
+    "handover": {
+      "sensitive": true,
+      "cloudOnly": false,
+      "schema": "explain",
+      "model": "cloudLite"
+    },
+    "summary": {
+      "sensitive": false,
+      "cloudOnly": true,
+      "schema": "summary",
+      "model": "cloudLite"
+    },
+    "review": {
+      "sensitive": false,
+      "cloudOnly": true,
+      "schema": "summary",
+      "model": "cloudLite"
+    },
+    "report": {
+      "sensitive": false,
+      "cloudOnly": true,
+      "schema": "report",
+      "model": "cloudAgent"
+    },
+    "recheck": {
+      "sensitive": false,
+      "cloudOnly": true,
+      "schema": "recheck",
+      "model": "cloudAgent",
+      "grounding": "maps"
     }
   },
   "ruleText": {
@@ -109,7 +153,11 @@
     "R-OK": "No altitude sickness by the Lake Louise score.",
     "R-GAIN": "Above 3,000 m, sleep no more than ~500 m higher than the night before (WMS).",
     "R-REST": "Above 3,000 m, take a rest day every 3–4 days (WMS).",
-    "R-PERSON": "Someone has altitude sickness today: nobody with symptoms goes higher (WMS)."
+    "R-PERSON": "Someone has altitude sickness today: nobody with symptoms goes higher (WMS).",
+    "R-JUMP": "More than 1,500 m in one go (by vehicle) can't be split: rest 48 h, don't go higher, sleep lower first if you can (CDC).",
+    "R-VISIT": "Day visit, not a night: no sleeping-altitude rule. Check at the top; anyone unwell goes down with the next car.",
+    "R-MISSING": "Altitude missing: type it in. The app never guesses an altitude.",
+    "R-COMPANION": "Self-check on their own phone was not OK: the sick person can't judge themselves, so check them in person."
   },
   "redFlagRule": {
     "confusion": "R-HACE",
@@ -304,5 +352,16 @@
     "question": 2,
     "summary": 3,
     "other": 9
+  },
+  "reminders": {
+    "morningHour": 7,
+    "eveningAfterArrivalMin": 15,
+    "snoozeMin": 30
+  },
+  "followers": {
+    "overdueHours": 36
+  },
+  "cold": {
+    "tipBelowC": -5
   }
 }

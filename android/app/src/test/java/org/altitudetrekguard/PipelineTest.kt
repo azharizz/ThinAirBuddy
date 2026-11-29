@@ -15,11 +15,12 @@ import org.junit.Assert.*
 import org.junit.Test
 import java.io.File
 
-/** Same guarantees as web pipeline.test.ts: call budget, privacy guard, pack <= 3 rounds, names never synced. */
+/** Same guarantees as web pipeline.test.ts: call budget, privacy guard, names never synced, automatic jobs on signal. */
 class PipelineTest {
     private fun load(p: String) = Json.parseToJsonElement(File("../../shared/$p").readText()).jsonObject
     private val rules = Rules(load("rules/defaults.json"))
-    private val schemas = listOf("symptoms", "followup", "explain", "answer", "medAnswer", "itinerary", "places").associateWith { load("schemas/$it.json") }
+    private val schemas = listOf("symptoms", "followup", "explain", "answer", "medAnswer", "itinerary", "places", "planFill", "incident", "summary", "report", "recheck").associateWith { load("schemas/$it.json") }
+    private val routes = org.altitudetrekguard.domain.Routes(load("routes/routes.json"))
     private val prompts = load("prompts/pack.json")["tasks"]!!.jsonObject.mapValues { it.value.jsonPrimitive.content }
     private val demo = load("demo/ebc-pack.json")
     private fun j(o: String, src: String = "device") = InferenceResult(o, src)
@@ -53,31 +54,41 @@ class PipelineTest {
         val sdkBug = FakeInference { j(sym, "cloud") } // ONLY_ON_DEVICE answered by the cloud (SDK#10635)
         assertTrue(analyzeWords("bad headache", "en", router(sdkBug), rules).needForm)
     }
-    @Test fun packAgentAtMostThreeRounds() = runTest {
-        val dr = DemoReply(demo)
-        val ok = FakeInference { dr.reply(it) }
-        val r = buildPack(demo["itineraryText"]!!.jsonPrimitive.content, router(ok), rules)
-        assertEquals("ok", r.status); assertEquals(2, r.calls); assertEquals(listOf(2, 5, 7), r.warnings.gain)
-        val bad = FakeInference { if (it.task == "packRead") j("""{"routeName":"x","days":[{"day":0,"place":"A","sleepAltM":1400,"maxAltM":1000}]}""", "cloud") else dr.reply(it) }
-        val r2 = buildPack("...", router(bad), rules)
-        assertEquals(3, r2.calls); assertEquals(listOf("packRead", "packFix", "packPlaces"), bad.calls.map { it.task })
-        assertEquals("needs_signal", buildPack("...", router(FakeInference { dr.reply(it) }, online = false), rules).status)
-    }
     @Test fun oneLoopEndToEndNamesNeverSynced() = runTest {
         val sync = MemorySync(); val conn = FakeConnectivity(false)
         val dr = DemoReply(demo)
-        val app = TrekApp(Adapters("test", FakeInference { dr.reply(it) }, sync, conn), rules, schemas, prompts, null) { java.time.LocalDate.parse("2026-11-29").atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() + 18 * 3_600_000 }
-        app.createTrip(packOf(demo), listOf(Triple("Sofia Ruiz", 58, "es")), listOf("amlodipine"), "agency", "Kathmandu office", "2026-11-24")
-        assertEquals("Dingboche", app.today()!!.place)
-        val pid = app.state.people[0].id
+        val now = java.time.LocalDate.parse("2026-11-29").atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli() + 18 * 3_600_000
+        val app = TrekApp(Adapters("test", FakeInference { dr.reply(it) }, sync, conn), rules, schemas, prompts, routes, null, { now })
+        Demo.load(app); app.setShareNames(false)
+        val f = app.facts()
+        assertEquals(3867, f.lastNight?.sleepAltM); assertEquals(4410, f.curAltM); assertEquals(543, f.gainTodayM); assertNotNull(f.arrivedAt)
+        assertEquals("Dingboche", app.planToday()?.place)
+        assertEquals("check:demo-sofia", nextAction(app)?.to) // Today's Next button: the evening check is due
         val text = "Peor dolor de cabeza, vomité, y se tambalea"
-        val w = app.words(text, "es")
-        val rec = app.finish(pid, w, w.scores, null, text)
+        val w = app.words("demo-sofia", text, "es")
+        val rec = app.finish("demo-sofia", w, w.scores, null, text)
         assertEquals("go_down", rec.verdict); assertEquals(3867, rec.descentAltM)
         conn.online = true; app.syncNow()
         val synced = sync.docs.values.toString()
-        assertFalse(synced.contains("Sofia")); assertFalse(synced.contains("amlodipine")); assertFalse(synced.contains("tambalea"))
+        for (secret in listOf("Sofia", "amlodipine", "tambalea", "Peor")) assertFalse(secret, synced.contains(secret))
         assertTrue(sync.docs.keys.any { it.contains("/evac/") })
-        assertEquals("medq", app.ask("Can Sofia take ibuprofen with her blood-pressure pills?", "en").first)
+        assertEquals("draft", sync.docs["trips/${app.state.tripId}/report/current"]?.get("status")) // drafted by itself; the agency approves
+        assertNotNull(app.state.suggestion) // automatic plan re-check on signal: a suggestion, applied only by a tap
+    }
+    @Test fun medicineQuestionNeverOnDevice() = runTest {
+        val inf = FakeInference { DemoReply(demo).reply(it) }; val conn = FakeConnectivity(false)
+        val app = TrekApp(Adapters("test", inf, MemorySync(), conn), rules, schemas, prompts, routes, null)
+        assertTrue(app.isMedQ("Can Sofia take ibuprofen with her blood-pressure pills?"))
+        app.askMedicine("Can Sofia take ibuprofen with her blood-pressure pills?", "en"); app.syncNow()
+        assertTrue(inf.calls.none { it.task == "medq" })
+        conn.online = true; app.syncNow()
+        assertEquals("only_in_cloud", inf.calls.first { it.task == "medq" }.mode); assertFalse(app.state.answers.first().read)
+    }
+    @Test fun incidentNumbersNeverInvented() = runTest {
+        val inf = FakeInference { if (it.task == "incident") j("""{"events":[{"type":"oxygen","detail":"Oxygen 2 L/min, 4 mg given","minutesAgo":null}]}""") else DemoReply(demo).reply(it) }
+        val app = TrekApp(Adapters("test", inf, MemorySync(), FakeConnectivity(false)), rules, schemas, prompts, routes, null)
+        Demo.load(app); app.startDescent("demo-sofia")
+        app.incidentNote("gave her oxygen two litres")
+        assertEquals("Oxygen 2 L/min, ? mg given", app.state.events.last().detail)
     }
 }

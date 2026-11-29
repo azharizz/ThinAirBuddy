@@ -14,7 +14,8 @@ export class FakeInference implements InferencePort {
 export class MemorySync implements SyncPort {
   docs = new Map<string, object>();
   fail = false;
-  async put(path: string, data: object) { if (this.fail) throw new Error('offline'); this.docs.set(path, data); }
+  async put(path: string, data: object) { if (this.fail) throw new Error('offline'); this.docs.set(path, { ...(this.docs.get(path) ?? {}), ...data }); }
+  async get(path: string) { const d = this.docs.get(path); return d ? { ...(d as Record<string, unknown>), id: path.split('/').pop() } : null; }
   async list(collection: string) {
     return [...this.docs].filter(([k]) => k.startsWith(collection + '/') && !k.slice(collection.length + 1).includes('/')).map(([k, v]) => ({ ...(v as Record<string, unknown>), id: k.split('/').pop() }));
   }

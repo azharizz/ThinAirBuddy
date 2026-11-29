@@ -8,8 +8,13 @@ import answer from '../../../shared/schemas/answer.json';
 import medAnswer from '../../../shared/schemas/medAnswer.json';
 import itinerary from '../../../shared/schemas/itinerary.json';
 import places from '../../../shared/schemas/places.json';
+import planFill from '../../../shared/schemas/planFill.json';
+import incident from '../../../shared/schemas/incident.json';
+import summary from '../../../shared/schemas/summary.json';
+import report from '../../../shared/schemas/report.json';
+import recheck from '../../../shared/schemas/recheck.json';
 
-export const SCHEMAS = { symptoms, followup, explain, answer, medAnswer, itinerary, places } as Record<string, Schema>;
+export const SCHEMAS = { symptoms, followup, explain, answer, medAnswer, itinerary, places, planFill, incident, summary, report, recheck } as Record<string, Schema>;
 export type Schema = {
   type?: string | string[]; properties?: Record<string, Schema>; required?: string[]; items?: Schema;
   enum?: unknown[]; minimum?: number; maximum?: number; maxLength?: number; maxItems?: number;

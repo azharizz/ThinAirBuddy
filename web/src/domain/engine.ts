@@ -118,9 +118,9 @@ export function isMedicineQuestion(text: string, r: Rules = defaults): boolean {
 }
 
 /** Evacuation message that fits one SMS (<=160 chars). */
-export function smsEncode(e: { trip: string; person: string; verdict: Verdict; total: number; flags: string[]; lat: number; lng: number; at: number }): string {
+export function smsEncode(e: { trip: string; person: string; verdict: Verdict; total: number; flags: string[]; lat: number | null; lng: number | null; at: number; altM?: number | null }): string {
   const d = new Date(e.at), hh = String(d.getUTCHours()).padStart(2, '0'), mm = String(d.getUTCMinutes()).padStart(2, '0');
-  const s = `ATG EVAC ${e.trip} ${e.person} ${e.verdict.toUpperCase()} LLS${e.total} ${e.flags.join('+') || '-'} ${e.lat.toFixed(4)},${e.lng.toFixed(4)} ${hh}${mm}Z`;
+  const s = `TAB EVAC ${e.trip} ${e.person} ${e.verdict.toUpperCase()} LLS${e.total} ${e.flags.join('+') || '-'}${e.altM != null ? ` ${e.altM}m` : ''} ${e.lat != null && e.lng != null ? `${e.lat.toFixed(4)},${e.lng.toFixed(4)}` : 'GPS?'} ${hh}${mm}Z`;
   return s.slice(0, 160);
 }
 

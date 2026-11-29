@@ -1,6 +1,8 @@
 package org.altitudetrekguard.features
 
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.*
 import org.altitudetrekguard.domain.*
@@ -22,6 +24,8 @@ class InferenceRouter(
         val primary = rules.models[p.model] ?: p.model
         val req = InferenceRequest(task, prompt(task, x.vars), text, schemas.getValue(p.schema), mode, primary, p.grounding, x.lat, x.lng)
         val isDevice = mode.endsWith("device")
+        // The model is still loading: wait (loading doesn't count), but at most one device timeout; still loading = stuck -> tap form.
+        if (isDevice && kotlinx.coroutines.withTimeoutOrNull(rules.deviceMs) { warming.withLock { } } == null) throw IllegalStateException("on-device model not ready")
         return try { withTimeout(if (isDevice) rules.deviceMs else rules.cloudMs) { inference.generate(req) } } catch (e: Exception) {
             val backup = rules.models.getValue("cloudLite")
             if (!isDevice && primary != backup && e !is TimeoutCancellationException) withTimeout(rules.cloudMs) { inference.generate(req.copy(model = backup)) } else throw e
@@ -41,7 +45,7 @@ class InferenceRouter(
         val d = decide(task, RouterCtx(isOnDeviceReady(inference.onDeviceStatus()), on), rules.routerPolicy, rules.accuracyBarPoints)
         when (d.action) { "no_device" -> return RouteResult("no_device") to "no_device"; "queue" -> return RouteResult("queued") to "no_signal"; "block" -> return RouteResult("blocked") to "no_device" }
         var mode = d.mode ?: return RouteResult("blocked") to "no_device"
-        var why = when { p.cloudOnly -> "needs_cloud"; mode == "prefer_in_cloud" -> "measured"; p.sensitive -> "private"; d.action == "cloud" -> "cloud_fallback"; else -> "device_first" }
+        var why = when { p.cloudOnly -> "needs_cloud"; mode == "prefer_in_cloud" -> "cloud_first"; p.sensitive -> "private"; else -> "offline_device" }
         var text = text0
         // Token budget (measured, PRODUCT.md §2.2): ~4 characters per token.
         val tokens = (prompt(task, x.vars).length + (text?.length ?: 0)) / 4
@@ -54,19 +58,22 @@ class InferenceRouter(
             // Health words never fall back to the cloud: the caller uses the tap form / fixed text.
             if (deviceTried && p.sensitive) return RouteResult("error", errors = listOf(e.toString())) to "device_slow"
             if (deviceTried && on) { why = "device_slow"; runCatching { call(task, p, "only_in_cloud", text, x) }.getOrElse { return RouteResult("error", errors = listOf(it.toString())) to why } }
+            // Cloud slow although "online": no health data here, so Nano may take it.
+            else if (mode == "prefer_in_cloud" && isOnDeviceReady(inference.onDeviceStatus())) { why = "cloud_slow"; runCatching { call(task, p, "only_on_device", text, x) }.getOrElse { return RouteResult("error", errors = listOf(it.toString())) to why } }
             else return RouteResult(if (e is TimeoutCancellationException && !deviceTried) "queued" else "error", errors = listOf(e.toString())) to why
         }
         // Privacy guard post-check: an on-device-only request must never be answered by the cloud.
         if (mode == "only_on_device" && res.source != "device") return RouteResult("blocked", errors = listOf("cloud answered an on-device-only request")) to "no_device"
-        if (why == "device_first" && res.source == "cloud") why = "cloud_fallback"
+        if (why == "cloud_first" && res.source == "device") why = "cloud_fallback"
         val v = parseAndValidate(res.raw, schemas.getValue(p.schema))
         if (!v.valid) return RouteResult("invalid", source = res.source, raw = res.raw, errors = v.errors) to why
         return RouteResult(if (d.action == "device_draft") "draft" else "ok", v.value!!.jsonObject, res.source, places = res.places) to why
     }
 
-    /** Load Gemini Nano at app start so the first check isn't slow. No user data. */
-    suspend fun warm(): Boolean {
-        if (inference.onDeviceStatus() != "available") return false
-        return runCatching { withTimeout(rules.deviceMs * 3) { inference.generate(InferenceRequest("warm", "Reply with {}", null, buildJsonObject { put("type", "object") }, "only_on_device", rules.models.getValue("cloudLite"))) } }.isSuccess
+    private val warming = Mutex()
+    /** Load Gemini Nano at app start so the first check isn't slow. No user data. Device calls wait while it loads. */
+    suspend fun warm(): Boolean = warming.withLock {
+        if (inference.onDeviceStatus() != "available") return@withLock false
+        runCatching { withTimeout(rules.deviceMs * 3) { inference.generate(InferenceRequest("warm", "Reply with {}", null, buildJsonObject { put("type", "object") }, "only_on_device", rules.models.getValue("cloudLite"))) } }.isSuccess
     }
 }

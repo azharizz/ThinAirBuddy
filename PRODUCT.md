@@ -300,7 +300,7 @@ Routing rules (thresholds in Remote Config, with offline defaults):
 2. **Token budget ≤ ~1,000 per call.** The GPS track enters only as **track facts** (§6.12, ~150 tokens).
 3. **Medicine questions** → queued for the cloud + "ask a doctor" now.
 4. **Warm the model** at app open; **reuse sessions** where the SDK allows ⚠️ check the Firebase wrapper.
-5. **Timeouts:** device > 4 s → template text; cloud > 8 s → device.
+5. **Timeouts:** device > 8 s → tap form / template text (measured 2026-11-28, Chrome Nano, real check prompt: 2.4–3.8 s warm); cloud > 8 s → device.
 6. **Red flags never wait for AI.**
 7. **What the cloud sees:** person codes, scores, red-flag IDs, track facts (if the phone holder allows), last/evacuation GPS point, the route. **Never** names (unless allowed for followers), medicines, own words or the raw trail.
 
@@ -353,7 +353,7 @@ outbox (local): pending jobs with priority (evac > checks > questions > summary)
 - File: `mock/mascot/giraffe.svg` — one SVG, made with the `ip-as-logo` skill's rules (simple rounded shapes, peeks in from the lower-left, readable at 32 px), drawn in code (the user chose SVG over an image model). Colours: sunny yellow + chestnut on glacier blue; the hat red/navy/gold (user asked for a real chullo, so more than the skill's 3 colours).
 - **Motion (built into the SVG, no JS):** blink, head bob, ear flicks, horn wobble, pom-pom bounce, braids swing; off with "reduce motion". On the result screen: calm for 🟢, slow sway for 🟠, a short alert wiggle for 🔴.
 - Candidates kept for reference: `mock/mascot/giraffe-A1…C2.svg` + `mock/mascot/index.html`.
-- Not yet in the real app (`web/`, `android/` still use Pika).
+- In the real app since 2026-11-28: web (`web/public/mascot/giraffe.svg`) and Android (launcher icon + in-app PNG rendered from the same SVG).
 
 ### 6.9 Screens and flow (Today is home; few taps)
 ```
@@ -579,7 +579,7 @@ Already built and verified (PROGRESS.md, 2026-11-24): rules engine + golden test
 | Judges in the EEA/UK can't use the cloud on the free tier | The full offline loop works without the cloud; README explains |
 | **TrekGuard** (existing Android app: offline maps, AMS self-check, SOS) makes "first" claims wrong | Never claim "first altitude app"; claim the combination (check others, rule shown, plan rules, going-down mode, follow page) after checking its current features (§3) |
 | Open-Meteo free API is non-commercial | Fine for the hackathon; paid plan or the CC BY 4.0 data for a product; attribution in About |
-| Real app still uses the old name and Pika | Rename strings/icons in `web/` and `android/` before filming; package names can stay |
+| ~~Real app still uses the old name and Pika~~ | Done 2026-11-28: name, giraffe and v3 screens in `web/` and `android/`; package names stay |
 | Nano model download (first run, large) | Download on Wi-Fi at home with the offline map ("Ready for offline" card); tap form until ready |
 | ⚠️ Unverified guideline details (500 m wording, breathing thresholds) | Read WMS 2024 + LLS 2018; cite the exact text in the app's "why" panel; thresholds in Remote Config |
 

@@ -1,31 +1,62 @@
 rules_version = '2';
-// Altitude Trek Guard: one trip = one random id (t- + 20 hex). Knowing the id is the only key (the trekker shares
-// the receiver link with their agency/family). Cloud data has person CODES, scores, red-flag ids and GPS only:
-// names, medicines and the person's own words never leave the phone (PRODUCT.md §6.7).
+// Thin Air Buddy: one trip = one random id (t- + 20 hex). Knowing the id is the only key (the group phone shows it as the
+// follow QR). Cloud data has person CODES (first names only if the phone holder allows), scores, rule ids, the last GPS
+// point and code-assembled facts: medicines, people's own words and the raw GPS trail never leave the phone (PRODUCT.md §6.7).
 service cloud.firestore {
   match /databases/{db}/documents {
     function signedIn() { return request.auth != null; }
     function tripId(t) { return t.matches('t-[0-9a-f]{20}'); }
+    function code(d) { return d.personCode == null || d.personCode.matches('P[0-9]{1,2}'); }
+    function name(d) { return !('name' in d) || d.name == null || (d.name is string && d.name.size() <= 30); }
 
     match /trips/{tid} {
       allow read: if signedIn() && tripId(tid);
+      // trip header + heartbeat (last position, oxygen status, descent), written by the group phone
       allow create, update: if signedIn() && tripId(tid)
-        && request.resource.data.keys().hasOnly(['routeName', 'startDate', 'packVersion', 'people', 'updatedAt'])
-        && request.resource.data.people is int && request.resource.data.people <= 30;
+        && request.resource.data.keys().hasOnly(['routeName', 'kind', 'startDate', 'groupCode', 'expected', 'people', 'lastSeen', 'oxygen', 'descent', 'updatedAt'])
+        && (!('people' in request.resource.data) || request.resource.data.people.size() <= 30);
 
       match /checks/{id} {
         allow read: if signedIn() && tripId(tid);
-        allow create, update: if signedIn() && tripId(tid)
-          && request.resource.data.keys().hasOnly(['personCode', 'time', 'altM', 'lat', 'lng', 'lls', 'tests', 'redFlags', 'verdict', 'ruleIds', 'inferredBy', 'updatedAt'])
-          && request.resource.data.personCode.matches('P[0-9]{1,2}')
+        allow create, update: if signedIn() && tripId(tid) && code(request.resource.data) && name(request.resource.data)
+          && request.resource.data.keys().hasOnly(['personCode', 'name', 'time', 'altM', 'lat', 'lng', 'lls', 'tests', 'redFlags', 'verdict', 'ruleIds', 'inferredBy', 'by', 'updatedAt'])
           && request.resource.data.verdict in ['ok', 'no_higher', 'go_down'];
       }
       match /evac/{id} {
         allow read: if signedIn() && tripId(tid);
-        allow create, update: if signedIn() && tripId(tid)
-          && request.resource.data.keys().hasOnly(['personCode', 'verdict', 'total', 'redFlags', 'lat', 'lng', 'createdAt', 'status', 'sms', 'updatedAt'])
-          && request.resource.data.personCode.matches('P[0-9]{1,2}')
+        allow create, update: if signedIn() && tripId(tid) && code(request.resource.data) && name(request.resource.data)
+          && request.resource.data.keys().hasOnly(['personCode', 'name', 'age', 'verdict', 'total', 'redFlags', 'ruleIds', 'altM', 'lat', 'lng', 'place', 'createdAt', 'status', 'sms', 'updatedAt'])
           && request.resource.data.sms.size() <= 160;
+      }
+      // incident timeline (medicine entries never leave the phone; the app doesn't send them)
+      match /events/{id} {
+        allow read: if signedIn() && tripId(tid);
+        allow create, update: if signedIn() && tripId(tid) && code(request.resource.data)
+          && request.resource.data.keys().hasOnly(['at', 'type', 'detail', 'personCode', 'updatedAt'])
+          && request.resource.data.type in ['oxygen', 'symptom', 'walking', 'other'] && request.resource.data.detail.size() <= 200;
+      }
+      // cloud summaries per follower language, trip reviews per person code (insight only)
+      match /summaries/{lang} {
+        allow read: if signedIn() && tripId(tid);
+        allow write: if signedIn() && tripId(tid) && lang in ['en', 'es'] && request.resource.data.keys().hasOnly(['text', 'at', 'lang', 'updatedAt']) && request.resource.data.text.size() <= 800;
+      }
+      match /reviews/{pcode} {
+        allow read: if signedIn() && tripId(tid);
+        allow write: if signedIn() && tripId(tid) && pcode.matches('P[0-9]{1,2}') && request.resource.data.keys().hasOnly(['text', 'basedOnChecks', 'scores', 'createdAt', 'updatedAt']);
+      }
+      // followers add themselves (role + language only); they never change anything else
+      match /followers/{fid} {
+        allow read: if signedIn() && tripId(tid);
+        allow create, update: if signedIn() && tripId(tid) && request.resource.data.keys().hasOnly(['role', 'lang', 'at'])
+          && request.resource.data.role in ['family', 'agency', 'friend'] && request.resource.data.lang in ['en', 'es'];
+      }
+      // incident record: drafted by the phone when the evacuation syncs; a person at the agency approves it (status only)
+      match /report/{rid} {
+        allow read: if signedIn() && tripId(tid);
+        allow create: if signedIn() && tripId(tid) && request.resource.data.status == 'draft';
+        allow update: if signedIn() && tripId(tid) && (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'approvedAt', 'updatedAt']) && request.resource.data.status == 'approved'
+          || resource.data.status == 'draft' && request.resource.data.status == 'draft');
       }
     }
   }

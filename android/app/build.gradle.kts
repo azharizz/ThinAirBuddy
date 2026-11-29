@@ -13,8 +13,8 @@ android {
         applicationId = "org.altitudetrekguard"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 3
+        versionName = "0.3.3"
     }
     // One source of truth: rules, prompts, schemas, fixtures and the demo pack are bundled from shared/.
     sourceSets["main"].assets.directories.add("../../shared")
@@ -43,7 +43,7 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.activity:activity-compose:1.13.0")
-    // Offline map: MapLibre Native (open source), GeoJSON overlays + an optional PMTiles basemap file.
-    implementation("org.maplibre.gl:android-sdk:13.7.1")
+    // QR codes for pairing (follow link, join code), drawn offline. Apache-2.0.
+    implementation("com.google.zxing:core:3.5.3")
     testImplementation("junit:junit:4.13.2")
 }

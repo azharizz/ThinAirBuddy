@@ -8,7 +8,7 @@ import E from '../../../shared/fixtures/setE_questions.json';
 import pack from '../../../shared/prompts/pack.json';
 import { isMedicineQuestion, lls, scanRedFlags, type Scores } from '../domain/engine';
 import { parseAndValidate, SCHEMAS } from '../domain/validate';
-import { useApp } from './common';
+import { useApp } from './kit';
 
 type Row = { id: string; ok: boolean; ms: number; detail: string };
 type Report = { target: 'device' | 'cloud'; setA: { items: number; exact: number; within1: number; amsAgree: number; perSymptom: Record<string, number> }; setB: { recall: number; falseAlarm: number }; p50: number; p95: number; rows: Row[] };
@@ -24,7 +24,7 @@ export function Eval() {
     const mode = target === 'device' ? 'only_on_device' : 'only_in_cloud';
     const call = async (text: string) => {
       const t0 = performance.now();
-      const r = await app.adapters.inference.generate({ task: 'extract', prompt: pack.tasks.extract, text, schema: SCHEMAS.symptoms, mode, model: app.rules.models.cloudLite });
+      const r = await app.adapters.inference.generate({ task: 'extract', prompt: pack.tasks.extract.replace('{context}', 'no earlier check'), text, schema: SCHEMAS.symptoms, mode, model: app.rules.models.cloudLite });
       const v = parseAndValidate<Scores & { hints: string[] }>(r.raw, SCHEMAS.symptoms);
       return { v, ms: performance.now() - t0, source: r.source };
     };

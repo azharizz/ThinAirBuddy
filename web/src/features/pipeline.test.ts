@@ -2,15 +2,14 @@
 // pack agent <= 3 rounds, outbox priority, medicine questions never on the device.
 import { describe, expect, it } from 'vitest';
 import defaults from '../../../shared/rules/defaults.json';
-import demo from '../../../shared/demo/ebc-pack.json';
 import { FakeConnectivity, FakeInference, MemoryStorage, MemorySync } from '../adapters/fakes';
 import { demoReply } from '../adapters/demoReply';
 import type { InferenceRequest, InferenceResult } from '../ports';
 import { analyzeWords, finishCheck } from './check';
 import { createInferenceRouter } from './inferenceRouter';
-import { buildPack } from './pack';
 import { flush, orderJobs, type Job } from './outbox';
 import { createApp } from './app';
+import { loadDemo } from './demo';
 
 const json = (o: unknown, source: 'device' | 'cloud' = 'device'): InferenceResult => ({ raw: JSON.stringify(o), source });
 const sym = (o: Partial<Record<string, unknown>> = {}) => ({ headache: 0, gi: 0, fatigue: 0, dizziness: 0, hints: [], unclear: false, ...o });
@@ -88,36 +87,6 @@ describe('privacy guard: health words never go to the cloud', () => {
   });
 });
 
-describe('Trek Pack agent: <= 3 cloud rounds, code validates', () => {
-  it('valid plan = 2 rounds (read + places)', async () => {
-    const { inf, router } = setup(r => demoReply(r));
-    const r = await buildPack(demo.itineraryText, router, defaults);
-    expect(r.status).toBe('ok');
-    expect(r.calls).toBe(2);
-    expect(inf.calls.every(c => c.mode === 'only_in_cloud')).toBe(true);
-    expect(r.warnings.gain).toEqual([2, 5, 7]);
-    expect(r.pack!.places.length).toBeGreaterThan(5);
-  });
-  it('invalid plan -> one fix round -> 3 rounds max', async () => {
-    const bad = { routeName: 'x', days: [{ day: 0, place: 'A', sleepAltM: 1400, maxAltM: 1000 }] };
-    const { inf, router } = setup(r => r.task === 'packRead' ? json(bad, 'cloud') : demoReply(r));
-    const r = await buildPack('...', router, defaults);
-    expect(r.calls).toBe(3);
-    expect(inf.calls.map(c => c.task)).toEqual(['packRead', 'packFix', 'packPlaces']);
-    expect(r.status).toBe('ok');
-  });
-  it('no signal -> needs_signal (Setup offers the offline demo pack)', async () => {
-    const { router } = setup(r => demoReply(r), 'available', false);
-    expect((await buildPack('...', router, defaults)).status).toBe('needs_signal');
-  });
-  it('places far from the route are dropped by code', async () => {
-    const far = { places: [{ name: 'Paris', type: 'clinic', altM: 35, lat: 48.85, lng: 2.35, note: '' }, ...demo.places] };
-    const { router } = setup(r => r.task === 'packPlaces' ? json(far, 'cloud') : demoReply(r));
-    const r = await buildPack('...', router, defaults);
-    expect(r.pack!.places.find(p => p.name === 'Paris')).toBeUndefined();
-  });
-});
-
 describe('outbox', () => {
   const job = (id: string, type: Job['type'], createdAt: number): Job => ({ id, type, createdAt, path: `x/${id}`, data: {}, state: 'waiting', tries: 0 });
   it('evacuation first, then checks, then questions', () => {
@@ -137,43 +106,90 @@ describe('outbox', () => {
   });
 });
 
-describe('app: one loop end to end (demo pack, fakes)', () => {
-  it('setup -> check -> go down -> evac queued -> signal -> sent; names never synced', async () => {
-    const sync = new MemorySync(), conn = new FakeConnectivity(false);
-    const app = createApp({ env: 'test', inference: new FakeInference('available', demoReply), sync, connectivity: conn, storage: new MemoryStorage() }, defaults, undefined, () => Date.parse('2026-11-29T18:00:00'));
-    const pack = { ...demo, days: demo.days, places: demo.places, builtBy: 'demo', builtAt: 0, bbox: demo.bbox } as any;
-    app.createTrip(pack, [{ name: 'Sofia Ruiz', age: 58, lang: 'es', meds: 'amlodipine', notes: '' }], { type: 'agency', label: 'Kathmandu office' }, '2026-11-24');
-    expect(app.today()!.place).toBe('Dingboche');
-    const pid = app.get().people[0].id;
-    const w = await app.words('Peor dolor de cabeza, vomité, y se tambalea', 'es');
-    const rec = await app.finish(pid, w, w.scores, null, 'Peor dolor de cabeza, vomité, y se tambalea');
+describe('app: one loop end to end (demo trip, fakes)', () => {
+  const NOW = Date.parse('2026-11-29T18:00:00');
+  const mk = (online = false, inf = new FakeInference('available', demoReply)) => {
+    const sync = new MemorySync(), conn = new FakeConnectivity(online);
+    const app = createApp({ env: 'test', inference: inf, sync, connectivity: conn, storage: new MemoryStorage() }, defaults, undefined, () => NOW);
+    loadDemo(app);
+    return { app, sync, conn, inf };
+  };
+  it('Today is home: no setup needed; the demo track gives tonight +543 m and an evening check due', () => {
+    const { app } = mk();
+    const f = app.facts();
+    expect(f.lastNight?.sleepAltM).toBe(3867);
+    expect(f.curAltM).toBe(4410);
+    expect(f.gainTodayM).toBe(543);
+    expect(f.arrivedAt).not.toBeNull();
+    expect(app.planToday()?.place).toBe('Dingboche');
+  });
+  it('check -> go down -> evac queued offline -> signal -> sent first; names, medicines, words never synced', async () => {
+    const { app, sync, conn } = mk();
+    app.setShareNames(false);
+    const pid = 'demo-sofia', text = 'Peor dolor de cabeza, vomité, y se tambalea';
+    const w = await app.words(pid, text, 'es');
+    const rec = await app.finish(pid, w, w.scores, null, text);
     expect(rec.verdict).toBe('go_down');
-    expect(rec.descentAltM).toBe(3867);
-    expect(app.get().jobs.some(j => j.type === 'evac')).toBe(true);
+    expect(rec.descentAltM).toBe(3867); // where she last felt OK (>= 300 m lower)
+    expect(app.get().jobs.some(j => j.type === 'evac' && j.state !== 'sent')).toBe(true);
     conn.online = true;
     await app.syncNow();
+    const keys = [...sync.docs.keys()];
+    expect(keys.some(k => k.includes('/evac/'))).toBe(true);
     const synced = JSON.stringify([...sync.docs.values()]);
-    expect(synced).not.toContain('Sofia');
-    expect(synced).not.toContain('amlodipine');
-    expect(synced).not.toContain('tambalea');
-    expect([...sync.docs.keys()].some(k => k.includes('/evac/'))).toBe(true);
+    for (const secret of ['Sofia', 'amlodipine', 'tambalea', 'Peor']) expect(synced).not.toContain(secret);
+    expect(sync.docs.get(`trips/${app.get().tripId}/report/current`)).toMatchObject({ status: 'draft' }); // drafted by itself, agency approves
   });
-  it('a GPS fix far from the trek (home, bad fix) is never used in an evacuation message', async () => {
-    const app = createApp({ env: 'test', inference: new FakeInference('available', demoReply), sync: new MemorySync(), connectivity: new FakeConnectivity(false), storage: new MemoryStorage() }, defaults, undefined, () => Date.parse('2026-11-29T18:00:00'));
-    app.createTrip({ ...demo, builtBy: 'demo', builtAt: 0 } as any, [{ name: 'Tom', age: 26, lang: 'en', meds: '', notes: '' }], { type: 'agency', label: 'x' }, '2026-11-24');
-    app.recordPosition({ lat: 39.23, lng: -123.15, alt: null, acc: 5, at: 1 }); // California
-    expect(app.usablePos()).toBeNull();
-    const w = await app.words("he's wobbly", 'en');
-    const rec = await app.finish(app.get().people[0].id, w, w.scores, null, "he's wobbly");
-    expect(rec.lat).toBe(27.892); // Dingboche from the pack, not California
-    app.recordPosition({ lat: 27.8925, lng: 86.8312, alt: null, acc: 5, at: 2 });
-    expect(app.usablePos()?.lat).toBe(27.8925);
+  it('companion self-check arrives by QR; not OK = check in person (rule shown)', async () => {
+    const { app } = mk();
+    const r = await app.receiveCompanionResult({ personId: 'demo-tom', scores: { headache: 1, gi: 0, fatigue: 2, dizziness: 0 }, flags: [], at: NOW - 60_000 });
+    expect(r.ok && r.rec.verdict).toBe('no_higher');
+    expect(app.latest('demo-tom')?.by).toBe('companion');
+    expect((await app.receiveCompanionResult({ personId: 'demo-tom', scores: { headache: 1, gi: 0, fatigue: 2, dizziness: 0 }, flags: [], at: NOW - 60_000 })).ok).toBe(false);
   });
-  it('medicine question is queued for the cloud, never answered on the device', async () => {
+  it('a GPS fix far from the trip (home, bad fix) is never used in an evacuation message', async () => {
+    const { app } = mk();
+    expect(app.recordPosition({ lat: 39.23, lng: -123.15, alt: null, acc: 5, at: NOW })).toBe(false); // California: dropped as a glitch
+    app.replace(s => ({ ...s, pos: { lat: 39.23, lng: -123.15, alt: null, acc: 5, at: NOW } })); // even if a far fix got in somehow…
+    expect(app.usablePos()).toBeNull(); // …it is never used: more than 50 km from every trip place
+    const w = await app.words('demo-tom', "he's wobbly", 'en');
+    const rec = await app.finish('demo-tom', w, w.scores, null, "he's wobbly");
+    expect(rec.lat).toBeNull();
+    expect(app.evacSms(rec, app.get().people[2])).not.toContain('39.23');
+  });
+  it('medicine question: queued for the cloud, never on the device; answer arrives unread on signal', async () => {
     const inf = new FakeInference('available', demoReply);
-    const app = createApp({ env: 'test', inference: inf, sync: new MemorySync(), connectivity: new FakeConnectivity(false), storage: new MemoryStorage() });
-    const r = await app.ask('Can Sofia take ibuprofen with her blood-pressure pills?', 'en');
-    expect(r.kind).toBe('medq');
-    expect(inf.calls.some(c => c.mode !== 'only_in_cloud' && c.task === 'medq')).toBe(false);
+    const { app, conn } = mk(false, inf);
+    expect(app.isMedQ('Can Sofia take ibuprofen with her blood-pressure pills?')).toBe(true);
+    app.askMedicine('Can Sofia take ibuprofen with her blood-pressure pills?', 'en');
+    await app.syncNow();
+    expect(inf.calls.some(c => c.task === 'medq')).toBe(false);
+    conn.online = true;
+    await app.syncNow();
+    expect(inf.calls.find(c => c.task === 'medq')?.mode).toBe('only_in_cloud');
+    expect(app.get().answers[0]?.read).toBe(false);
+  });
+  it('plan re-check on signal: suggestions only, applied by a tap', async () => {
+    const { app, conn } = mk();
+    conn.online = true;
+    await app.syncNow();
+    const sg = app.get().suggestion!;
+    expect(sg.items.length).toBeGreaterThan(0);
+    const before = app.get().plan!.days.length;
+    app.applySuggestion(0);
+    expect(app.get().plan!.days.length).toBe(before + 1);
+  });
+  it('offline AI plan fill: Nano names the places, code looks up altitudes, unknown stay blank', async () => {
+    const { app } = mk();
+    const r = await app.fillPlan('Dingboche tomorrow, rest there, then Thukla camp and Lobuche, then Gorak Shep');
+    expect(r.ok && r.source).toBe('device');
+    expect(app.get().plan!.days.map(d => d.altM)).toEqual([4410, 4410, null, 4940, 5164]);
+  });
+  it('incident note: numbers that were not said are never invented', async () => {
+    const inf = new FakeInference('available', r => r.task === 'incident' ? json({ events: [{ type: 'oxygen', detail: 'Oxygen 2 L/min, 4 mg given', minutesAgo: null }] }) : demoReply(r));
+    const { app } = mk(false, inf);
+    app.startDescent('demo-sofia');
+    await app.incidentNote('gave her oxygen two litres... 2 litres per minute');
+    expect(app.get().events.at(-1)!.detail).toBe('Oxygen 2 L/min, ? mg given');
   });
 });

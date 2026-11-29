@@ -1,12 +1,11 @@
 // AdapterFactory: the only place adapters are constructed. Features get ports, never adapters.
 import type { Adapters, Env } from '../ports';
-import { demoReply } from './demoReply';
 import { FakeConnectivity, FakeInference, MemoryStorage, MemorySync } from './fakes';
-import { FetchConnectivity, LocalStorage } from './browser';
+import { FetchConnectivity, LocalStorage, LocalSync, NoInference } from './browser';
 
 export async function createAdapters(env: Env): Promise<Adapters & { app?: unknown }> {
   if (env === 'test') return { env, inference: new FakeInference(), sync: new MemorySync(), connectivity: new FakeConnectivity(), storage: new MemoryStorage() };
-  if (env === 'demo') return { env, inference: new FakeInference('available', demoReply), sync: new MemorySync(), connectivity: new FetchConnectivity(), storage: new LocalStorage() };
+  if (env === 'demo') return { env, inference: new NoInference(), sync: new LocalSync(), connectivity: new FetchConnectivity(), storage: new LocalStorage() };
   // Lazy imports keep the Firebase SDK out of the test bundle.
   const { initFirebase } = await import('./firebaseApp');
   const { FirebaseAiLogicInference } = await import('./firebaseAiLogic');

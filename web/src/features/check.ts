@@ -2,7 +2,7 @@
 //   0. code red-flag scan  -> hit: straight to verdict (0-1 calls)
 //   1. extract  (Nano, on-device only)      -> scores + hints
 //   2. followup (Nano, only if "unclear")   -> one question, answered by TAPS (no extra AI call)
-//   3. explain  (Nano, prefer on-device)    -> plain words; template text if slow/missing
+//   3. explain  (Nano, ONLY_ON_DEVICE)      -> plain words; template text if slow/missing (never the cloud: health text)
 import { decideVerdict, needTests, scanRedFlags, testFlags, ZERO, type Flag, type Prev, type Rules, type Scores, type Tests } from '../domain/engine';
 import { FOLLOWUP_FALLBACK, template, type Lang } from '../domain/templates';
 import type { InferenceRouter } from './inferenceRouter';
@@ -21,12 +21,13 @@ export type CheckOutcome = {
 /** Count only calls that reached a model (not "no device" / "queued" / "blocked"). */
 const madeCall = (s: string) => !['no_device', 'queued', 'blocked'].includes(s);
 
-export async function analyzeWords(text: string, lang: Lang, router: InferenceRouter, rules: Rules): Promise<WordsResult> {
+/** context: the last check + ~150-token track facts (code-made), so "worse than before" is understood. Never names. */
+export async function analyzeWords(text: string, lang: Lang, router: InferenceRouter, rules: Rules, context = 'no earlier check'): Promise<WordsResult> {
   const codeFlags = scanRedFlags(text, rules);
   const base = { codeFlags, hints: [] as Flag[], followup: null, needTests: false };
   if (codeFlags.length) return { ...base, scores: null, source: 'code', needForm: false, calls: 0 };
 
-  const r = await router.run<Scores & { hints: Flag[]; unclear: boolean }>('extract', { text });
+  const r = await router.run<Scores & { hints: Flag[]; unclear: boolean }>('extract', { text, vars: { context } });
   if (r.status !== 'ok' && r.status !== 'draft') return { ...base, scores: null, source: 'form', needForm: true, calls: madeCall(r.status) ? 1 : 0 };
   const { headache, gi, fatigue, dizziness, hints, unclear } = r.data!;
   const scores = { headache, gi, fatigue, dizziness };
@@ -40,7 +41,7 @@ export async function analyzeWords(text: string, lang: Lang, router: InferenceRo
 }
 
 export async function finishCheck(a: {
-  scores: Scores | null; codeFlags: Flag[]; tests: Tests | null; prev: Prev; lang: Lang; callsSoFar: number; inferredBy: Source;
+  scores: Scores | null; codeFlags: Flag[]; tests: Tests | null; prev: Prev; lang: Lang; callsSoFar: number; inferredBy: Source; facts?: string;
 }, router: InferenceRouter, rules: Rules): Promise<CheckOutcome> {
   const scores = a.scores ?? ZERO;
   const flags = [...new Set([...a.codeFlags, ...(a.tests ? testFlags(a.tests, rules) : [])])];
@@ -49,7 +50,7 @@ export async function finishCheck(a: {
   let calls = a.callsSoFar;
   if (calls < rules.callBudget.check) {
     // Only the decision goes in (no names, no words): small and not sensitive.
-    const facts = JSON.stringify({ decision: v.verdict, score: v.total, band: v.band, reasons: v.ruleIds.map(id => (rules.ruleText as Record<string, string>)[id]) });
+    const facts = JSON.stringify({ decision: v.verdict, score: v.total, band: v.band, reasons: v.ruleIds.map(id => (rules.ruleText as Record<string, string>)[id]), trip: a.facts ?? '' });
     const e = await router.run<{ title: string; body: string }>('explain', { text: facts, vars: { lang: a.lang === 'es' ? 'Spanish' : 'English' } });
     if (madeCall(e.status)) calls++;
     if (e.status === 'ok' && e.source) explain = { ...e.data!, source: e.source };

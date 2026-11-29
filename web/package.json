@@ -1,5 +1,5 @@
 {
-  "name": "altitude-trek-guard-web",
+  "name": "thin-air-buddy-web",
   "private": true,
   "version": "0.1.0",
   "license": "Apache-2.0",
@@ -13,8 +13,7 @@
   },
   "dependencies": {
     "firebase": "^13.4.0",
-    "maplibre-gl": "^6.19.0",
-    "pmtiles": "^4.5.0",
+    "qrcode-generator": "^2.0.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },

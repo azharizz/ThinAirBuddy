@@ -2,7 +2,7 @@
 import type { FirebaseApp } from 'firebase/app';
 import { getAI, getGenerativeModel, GoogleAIBackend, InferenceSource } from 'firebase/ai';
 import { forCloud } from '../domain/validate';
-import type { InferencePort, InferenceRequest } from '../ports';
+import type { InferencePort, InferenceRequest, InferenceResult } from '../ports';
 
 export class FirebaseAiLogicInference implements InferencePort {
   private ai;
@@ -23,7 +23,7 @@ export class FirebaseAiLogicInference implements InferencePort {
     return this.onDeviceStatus();
   }
 
-  async generate(r: InferenceRequest) {
+  async generate(r: InferenceRequest): Promise<InferenceResult> {
     const maps = r.grounding === 'maps', search = r.grounding === 'search';
     const model = getGenerativeModel(this.ai, {
       mode: r.mode,
@@ -37,7 +37,14 @@ export class FirebaseAiLogicInference implements InferencePort {
         promptOptions: { responseConstraint: r.schema },
       },
     } as any);
-    const { response } = await model.generateContent(r.text ? `${r.prompt}\n\n${r.text}` : r.prompt);
+    let response;
+    try { ({ response } = await model.generateContent(r.text ? `${r.prompt}\n\n${r.text}` : r.prompt)); }
+    catch (e) {
+      // Free (Spark) plan: Google Maps / Search grounding is not included (429). Ask the same model without the
+      // tool: a plain answer with no sources, which the app shows as "no sources".
+      if ((maps || search) && /\b429\b|quota/i.test(String(e))) return this.generate({ ...r, grounding: undefined });
+      throw e;
+    }
     const places = response.candidates?.[0]?.groundingMetadata?.groundingChunks?.flatMap((c: any) =>
       c.maps ? [{ title: c.maps.title, uri: c.maps.uri, placeId: c.maps.placeId }] : c.web ? [{ title: c.web.title, uri: c.web.uri }] : []);
     return { raw: response.text(), source: response.inferenceSource === InferenceSource.ON_DEVICE ? 'device' as const : 'cloud' as const, places };

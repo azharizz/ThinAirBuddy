@@ -1,0 +1,35 @@
+{
+  "about": "Bundled routes + offline gazetteer (PRODUCT.md §6.10, §6.17). Works with no AI and no internet. Altitudes are published approximate values (synthetic demo data, check with your guide). visit=true: a day visit, not a sleeping altitude. Same file on web and Android.",
+  "kinds": {
+    "A": { "label": "On foot · days", "icon": "hike", "hint": "Walking up over days.", "routes": ["EBC classic", "Kilimanjaro Machame", "Annapurna Circuit"] },
+    "B": { "label": "By road / rail · days", "icon": "car", "hint": "Riding up over days: the rules count where you sleep, not how you got there.", "routes": ["Manali → Leh (road)"] },
+    "C": { "label": "Day trip up & down", "icon": "cable", "hint": "Up for a few hours, sleep low. No sleeping-altitude rule; checks and “go down” still apply.", "routes": ["Jade Dragon cable car"] }
+  },
+  "routes": {
+    "EBC classic": { "kind": "A", "start": { "place": "Kathmandu", "altM": 1400 }, "days": [
+      ["Phakding", 2610], ["Namche Bazaar", 3440], ["Namche Bazaar (rest)", 3440], ["Tengboche", 3867], ["Dingboche", 4410], ["Dingboche (rest)", 4410],
+      ["Lobuche", 4940], ["Gorak Shep", 5164], ["Pheriche", 4371], ["Namche Bazaar", 3440], ["Lukla", 2860]] },
+    "Kilimanjaro Machame": { "kind": "A", "start": { "place": "Moshi", "altM": 890 }, "days": [
+      ["Machame Camp", 2835], ["Shira Camp", 3850], ["Barranco Camp", 3976], ["Karanga Camp", 4035], ["Barafu Camp", 4673], ["Mweka Camp", 3068]] },
+    "Annapurna Circuit": { "kind": "A", "start": { "place": "Besisahar", "altM": 760 }, "days": [
+      ["Chame", 2670], ["Pisang", 3200], ["Manang", 3540], ["Manang (rest)", 3540], ["Yak Kharka", 4018], ["Thorong Phedi", 4450], ["Muktinath", 3800]] },
+    "Manali → Leh (road)": { "kind": "B", "start": { "place": "Manali", "altM": 2050 }, "days": [
+      ["Jispa", 3200], ["Sarchu", 4290], ["Leh", 3500], ["Leh (rest)", 3500], ["Pangong Lake", 4250], ["Leh", 3500]] },
+    "Jade Dragon cable car": { "kind": "C", "start": { "place": "Kunming", "altM": 1890 }, "days": [
+      ["Lijiang", 2400], ["Glacier park (visit, ~2 h)", 4506, true], ["Lijiang", 2400]] }
+  },
+  "gazetteer": {
+    "kathmandu": [1400, 27.7172, 85.324], "lukla": [2860, 27.687, 86.7316], "phakding": [2610, 27.7399, 86.7128],
+    "namche": [3440, 27.8048, 86.714], "namche bazaar": [3440, 27.8048, 86.714], "kyangjuma": [3550, 27.8195, 86.7349],
+    "tengboche": [3867, 27.8362, 86.7642], "deboche": [3820, 27.8326, 86.7765], "pangboche": [3985, 27.8573, 86.7946],
+    "pheriche": [4371, 27.895, 86.819], "dingboche": [4410, 27.892, 86.831], "lobuche": [4940, 27.9483, 86.8104],
+    "gorak shep": [5164, 27.9806, 86.829], "thame": [3800, 27.8316, 86.6514], "thukla": [null, null, null],
+    "moshi": [890, -3.3349, 37.3404], "machame camp": [2835, -3.1694, 37.2478], "shira camp": [3850, -3.0951, 37.2445],
+    "barranco camp": [3976, -3.0945, 37.3215], "karanga camp": [4035, -3.0956, 37.3518], "barafu camp": [4673, -3.0927, 37.3698],
+    "mweka camp": [3068, -3.1342, 37.3766],
+    "besisahar": [760, 28.2306, 84.3789], "chame": [2670, 28.5534, 84.2413], "pisang": [3200, 28.6106, 84.1487], "manang": [3540, 28.6667, 84.0167],
+    "yak kharka": [4018, 28.6889, 83.9978], "thorong phedi": [4450, 28.7686, 83.9576], "muktinath": [3800, 28.8167, 83.8667],
+    "manali": [2050, 32.2432, 77.1892], "jispa": [3200, 32.6402, 77.1874], "sarchu": [4290, 32.9154, 77.5734], "leh": [3500, 34.1526, 77.5771],
+    "pangong lake": [4250, 33.7595, 78.6674], "kunming": [1890, 25.0389, 102.7183], "lijiang": [2400, 26.8721, 100.2299]
+  }
+}

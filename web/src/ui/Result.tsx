@@ -1,83 +1,44 @@
-// ④ Result: green / amber (re-check alarm) / red (Go Down plan + the way down on the map + evacuation message).
-// Always shows the rule that fired, read aloud, and where the words were read.
-import { nearest, type Place } from '../domain/engine';
-import { FLAG_LABEL } from '../domain/templates';
-import { Badge, fmtIn, fmtTime, go, Pika, speak, useApp } from './common';
-import { MapView } from './MapView';
+// ④ RESULT (PRODUCT.md §6.9): OK to continue / Don't go higher / Go down now. Always: the mascot moving with the verdict,
+// what happens next (alarm set / request queued or sent), the rule that fired, the history chart, plain words + read aloud.
+import { template } from '../domain/templates';
+import { HistChart } from './charts';
+import { Badge, go, Hd, hhmm, Ic, speak, Tile, useApp, VERDICT } from './kit';
+import { Mascot } from './Mascot';
 
 export function Result({ checkId }: { checkId: string }) {
   const [app, s] = useApp();
   const c = s.checks.find(x => x.id === checkId);
-  const person = c && s.people.find(p => p.id === c.personId);
-  if (!c || !person || !s.trip) { go('#/today'); return null; }
-  const pack = s.trip.pack, here = pack.days[c.dayIndex];
-  const from = { lat: c.lat ?? here.lat ?? 0, lng: c.lng ?? here.lng ?? 0 };
-  const rt = app.rules.ruleText as Record<string, string>;
-
-  // Go Down plan: the lowest-needed altitude (code), the place on your way down that reaches it, and the nearest help.
-  const down = c.verdict === 'go_down' && c.descentAltM != null ? (() => {
-    const passed = pack.days.slice(0, c.dayIndex + 1).filter(d => d.lat != null);
-    const reach = passed.filter(d => d.sleepAltM <= c.descentAltM!).sort((a, b) => b.sleepAltM - a.sleepAltM)[0];
-    const help = (t: Place['type']) => nearest(from, pack.places.filter(p => p.type === t))[0];
-    const signal = nearest(from, [...pack.places.filter(p => p.type === 'signal'), ...s.signalSpots.map(x => ({ ...x, name: 'Signal worked here', type: 'signal' as const, altM: null, note: fmtTime(x.at) }))])[0];
-    return { reach, helipad: help('helipad'), clinic: help('clinic'), signal };
-  })() : null;
-  const evac = s.jobs.find(j => j.id === 'e' + c.id);
-  const say = `${c.explain.title}. ${c.explain.body}`;
-
-  return (
-    <div>
-      <div className={`result ${c.verdict}`}>
-        <div className="row"><Pika mood={c.verdict} size={56} /><div className="grow"><div style={{ fontWeight: 800 }}>{person.name} · {here.sleepAltM.toLocaleString()} m · {fmtTime(c.at)}</div>
-          <div>{c.inferredBy === 'code' ? 'Danger sign found: no score needed' : <>Lake Louise score {c.total}{c.ams ? ` · AMS ${c.band}` : ''}</>}</div></div></div>
-        <h2>{c.explain.title}</h2>
-        <p>{c.explain.body}</p>
-        <div style={{ marginTop: 10 }}><Badge source={c.explain.source} /> <span style={{ fontSize: 13 }}>Words read: <b>{({ device: 'on this device', cloud: 'cloud', code: 'danger words found by code', form: 'tap form' } as Record<string, string>)[c.inferredBy] ?? c.inferredBy}</b> · {c.calls} AI call{c.calls === 1 ? '' : 's'}</span></div>
-      </div>
-      <button className="btn ghost" onClick={() => speak(say, person.lang)}>🔊 Read aloud</button>
-
-      <div className="card">
-        <h3>Why</h3>
-        {c.ruleIds.map(id => <p key={id} style={{ margin: '4px 0' }}>• {rt[id]}</p>)}
-        {c.flags.length > 0 && <p className="muted">Signs: {c.flags.map(f => FLAG_LABEL[f]).join(' · ')}</p>}
-        {c.words && <p className="muted">Their words: "{c.words}"</p>}
-        {c.inferredBy !== 'code' && <p className="muted">Scores: headache {c.scores.headache} · nausea {c.scores.gi} · tired {c.scores.fatigue} · dizzy {c.scores.dizziness}{c.tests ? ` · walk test: ${c.tests.gait ?? '-'} · breaths ${c.tests.breathsPerMin ?? '-'}/min${c.tests.spo2 ? ` · SpO₂ ${c.tests.spo2}%` : ''}` : ''}</p>}
-      </div>
-
-      {c.verdict === 'no_higher' && <div className="card">
-        <h3>What to do now</h3>
-        <p>Stay at {here.sleepAltM.toLocaleString()} m or lower. Rest, drink, eat if you can. <b>Re-check {person.nextCheckAt ? fmtIn(person.nextCheckAt) : 'in 4 h'}</b>: an alarm is set. If it gets worse at any time, go down.</p>
-      </div>}
-
-      {down && <div className="card">
-        <h2 style={{ color: 'var(--red)' }}>Go down: to about {c.descentAltM!.toLocaleString()} m</h2>
-        <p style={{ marginTop: 0 }}>{down.reach ? <>Back the way you came to <b>{down.reach.place}</b> ({down.reach.sleepAltM.toLocaleString()} m, {(here.sleepAltM - down.reach.sleepAltM).toLocaleString()} m lower), where they last felt OK or the next safe step down.</> : <>Go down at least 300 m, back the way you came.</>} <b>Don't let them go alone.</b> Go now, even at night if it is safe to walk.</p>
-        <MapView pack={pack} trail={s.trail} pos={from} signalSpots={s.signalSpots} full down={{ target: down.reach ? { lat: down.reach.lat!, lng: down.reach.lng!, name: `${down.reach.place} ${down.reach.sleepAltM} m` } : null, highlight: [] }} />
-        <div className="kv" style={{ marginTop: 10 }}>
-          {down.helipad && <><b>🚁 Helipad</b><span>{down.helipad.name} · {(down.helipad.distM / 1000).toFixed(1)} km</span></>}
-          {down.clinic && <><b>✚ Clinic</b><span>{down.clinic.name} · {(down.clinic.distM / 1000).toFixed(1)} km</span></>}
-          {down.signal && <><b>📶 Signal</b><span>{down.signal.name} · {(down.signal.distM / 1000).toFixed(1)} km</span></>}
-        </div>
-        <div className={evac ? 'danger' : 'warn'} style={{ marginTop: 10 }}>
-          {evac ? <>Evacuation request to {s.trip.contact.label}: <b>{evac.state === 'sent' ? 'SENT ✓' : 'waiting for signal: sends by itself'}</b><br /><code style={{ fontSize: 13 }}>{(evac.data as any)?.sms}</code></> : 'Evacuation request sent.'}
-        </div>
-      </div>}
-
-      <div className="row" style={{ marginTop: 12 }}>
-        <button className="btn big" onClick={() => go('#/today')}>Back to Today</button>
-      </div>
-      <p className="muted">Decision support from published guidelines (Wilderness Medical Society; 2018 Lake Louise score). It can only make the cautious call stricter, never say "safe to go higher". A doctor or guide decides.</p>
+  if (!c) { go('#/today'); return null; }
+  const p = s.people.find(x => x.id === c.personId)!;
+  const n = p.name.split(' ')[0], es = p.lang === 'es';
+  const evac = s.jobs.find(j => j.id === 'e' + c.id), sent = evac?.state === 'sent' || (!evac && c.verdict === 'go_down' && !s.companion);
+  const sub = { ok: 'Keep drinking. Check again this evening, or any time someone feels worse.', no_higher: 'Rest here, drink, no alcohol. Re-check in 4 h: alarm set, even at night.', go_down: `Don't wait for morning. Don't let ${n} go alone.` }[c.verdict];
+  const ruleText = app.rules.ruleText as Record<string, string>;
+  const review = s.reviews[p.id];
+  const enT = template(c.verdict, 'en');
+  return <>
+    <div className={`verdict ${c.verdict}`}><Mascot mood={c.verdict === 'ok' ? 'happy' : c.verdict === 'no_higher' ? 'worried' : 'alarm'} size={84} radius={24} className="mascot" /><div className="big">{VERDICT[c.verdict]}</div><div>{sub}</div>
+      <div style={{ marginTop: 8 }}><span className="chipx" style={{ background: '#00000030', color: '#fff' }}>{n} · score {c.total}/12</span></div></div>
+    <div className="nextrow">{c.verdict === 'no_higher' ? <><Tile n="bell" c="t-night" sm /><div><b>Alarm set · re-check {p.nextCheckAt ? hhmm(p.nextCheckAt) : 'in 4 h'}</b><div className="mut">rings even if nobody remembers</div></div></>
+      : c.verdict === 'go_down' ? <><Tile n="send" c="t-down" sm /><div><b>Evacuation request {s.companion ? 'goes to your guide by QR' : sent ? 'sent' : 'queued'}</b><div className="mut">{s.companion ? 'show your result to the group phone' : sent ? 'agency and family see it now' : 'sends by itself at the first signal, before anything else'}</div></div></>
+      : <><Tile n="clock" c="t-done" sm /><div><b>Next check: this evening</b><div className="mut">or any time someone feels worse</div></div></>}</div>
+    <div className="card"><Hd n="code" c="t-code" title="Why" sub="fixed medical rules, not AI" />
+      {c.ruleIds.map(id => <div className="rule" key={id}>{ruleText[id] ?? id}</div>)}
+      {c.tests?.gait && <div className="rule">Heel-to-toe walk: {c.tests.gait === 'ok' ? 'steady' : c.tests.gait}.{c.tests.breathsPerMin != null && ` Breathing ${c.tests.breathsPerMin}/min at rest.`}{c.tests.spo2 != null && ` SpO₂ ${c.tests.spo2}% (trend only, never decides).`}</div>}
+      {c.by === 'companion' && c.verdict !== 'ok' && <div className="rule">{ruleText['R-COMPANION']}</div>}
     </div>
-  );
-}
-
-export function FullMap() {
-  const [app, s] = useApp();
-  if (!s.trip) { go('#/setup'); return null; }
-  const today = s.trip.pack.days[0];
-  return <div>
-    <MapView pack={s.trip.pack} trail={s.trail} pos={app.usablePos() ?? (today.lat != null ? { lat: today.lat, lng: today.lng! } : null)} signalSpots={s.signalSpots} full />
-    <p className="muted">Blue line: your GPS trail (the way down is this trail in reverse). Dotted: the planned route. 🚁 helipads · ✚ clinics · 📶 signal spots (from the pack, and where sending last worked). Works with no signal.</p>
-    <button className="btn" onClick={() => go('#/today')}>Back</button>
-  </div>;
+    <div className="card"><Hd n="clock" c="t-gps" title="History" sub="score at each check · altitude" right={<Badge source="code" />} />
+      <HistChart checks={app.checksOf(p.id)} />
+      {review ? <div className="info" style={{ margin: '8px 0 0', fontSize: 12 }}><Badge source="cloud" /> {review.text} <i>Insight only: the rules decide.</i></div>
+        : app.checksOf(p.id).length >= 3 && <div className="mut" style={{ marginTop: 6 }}><Ic n="cloud" s={13} /> With signal, cloud AI reads the whole history and writes a trip review (insight only).</div>}
+    </div>
+    <div className="card"><Hd n="chip" c={c.explain.source === 'device' ? 't-dev' : 't-code'} title="In plain words" sub={`for ${n}${es ? ', in Spanish' : ''}`} right={<Badge source={c.explain.source} />} />
+      <div style={{ fontSize: 15 }}><b>{c.explain.title}.</b> {c.explain.body}</div>
+      <button className="btn sm ghost" onClick={() => speak(`${c.explain.title}. ${c.explain.body}`, p.lang)}><Ic n="speaker" s={14} /> Read aloud</button>
+      {es && <div className="mut" style={{ marginTop: 7 }}>For the guide, in English: {enT.title}. {enT.body}</div>}
+    </div>
+    {c.verdict === 'go_down' && !s.companion ? <button className="btn r" onClick={() => { if (!s.descent) app.startDescent(p.id); go('#/down'); }}><Ic n="down" s={20} /> Start going down</button>
+      : <button className="btn" onClick={() => go(s.companion ? '#/me' : '#/today')}><Ic n="ok" s={18} /> Done, back to {s.companion ? 'my phone' : 'Today'}</button>}
+    <div className="disc">Decision support from published guidelines (Lake Louise 2018, WMS 2024). A doctor or guide decides.</div>
+  </>;
 }
