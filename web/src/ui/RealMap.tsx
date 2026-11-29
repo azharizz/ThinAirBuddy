@@ -10,12 +10,16 @@ import { FileSource, PMTiles, Protocol } from 'pmtiles';
 import { useEffect, useRef, useState } from 'react';
 import type { Place } from '../domain/engine';
 import { signalSpots, type TrackPt } from '../domain/track';
-import { savedFile, type MapSource } from '../features/maps';
+import { savedFile, savedTile, type MapSource } from '../features/maps';
+import ofmStyle from '../../../shared/ui/ofm-style.json';
 
 // MapLibre looks for its worker next to its own file, which bundling breaks: Vite bundles the worker and gives its URL.
 maplibregl.setWorkerUrl(workerUrl);
 const protocol = new Protocol();
 maplibregl.addProtocol('pmtiles', protocol.tile);
+// A saved area of your own plan: tiles read from Cache Storage ("tabofm://<area id>/<z>/<x>/<y>").
+maplibregl.addProtocol('tabofm', async (params: { url: string }) => ({ data: await savedTile(params.url.replace('tabofm://', '')) }));
+const ATTR_OFM = '<a href="https://openfreemap.org" target="_blank">OpenFreeMap</a> © <a href="https://www.openmaptiles.org/" target="_blank">OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>';
 const ATTR = '© <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> · <a href="https://protomaps.com" target="_blank">Protomaps</a>';
 
 type LL = { lat: number; lng: number };
@@ -28,6 +32,12 @@ export type RealMapProps = {
 async function styleFor(src: RealMapProps['source']): Promise<StyleSpecification> {
   if (src.kind === 'osm') return { version: 8, sources: { base: { type: 'raster', tiles: ['https://tile.openstreetmap.org/{z}/{x}/{y}.png'], tileSize: 256, maxzoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>' } },
     layers: [{ id: 'base', type: 'raster', source: 'base' }] };
+  if (src.kind === 'ofm' || src.kind === 'ofm-offline') {
+    // OpenFreeMap (OpenMapTiles schema), no text layers: our own pills name the places, so an offline area is tiles only.
+    const base = src.kind === 'ofm' ? { type: 'vector', url: 'https://tiles.openfreemap.org/planet', attribution: ATTR_OFM }
+      : { type: 'vector', tiles: [`tabofm://${src.custom.id}/{z}/{x}/{y}`], minzoom: 5, maxzoom: src.custom.maxZ, bounds: src.custom.box, attribution: ATTR_OFM };
+    return { version: 8, sources: { openmaptiles: base }, layers: ofmStyle.layers } as unknown as StyleSpecification;
+  }
   let url = `pmtiles://${location.origin}/maps/${src.area.file}`;
   if (src.kind === 'offline') {
     const f = await savedFile(src.area);
@@ -44,7 +54,7 @@ const esc = (t: string) => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;
 export default function RealMap(p: RealMapProps) {
   const box = useRef<HTMLDivElement>(null), map = useRef<maplibregl.Map | null>(null), marks = useRef<maplibregl.Marker[]>([]);
   const [ready, setReady] = useState(false), [failed, setFailed] = useState(false);
-  const key = p.source.kind + (p.source.kind === 'osm' ? '' : p.source.area.file);
+  const key = p.source.kind + ('area' in p.source ? p.source.area.file : 'custom' in p.source ? p.source.custom.id : '');
 
   useEffect(() => {
     let gone = false;

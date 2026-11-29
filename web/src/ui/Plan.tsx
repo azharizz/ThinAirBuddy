@@ -9,7 +9,8 @@ import type { GeoHit } from '../ports';
 import { haversineM } from '../domain/engine';
 import { lastForecastDate } from '../features/weather';
 import { Av, Badge, go, Hd, Ic, Qr, sheet, toast, useApp, useGps, useSpeech } from './kit';
-import { areaFor, deleteArea, downloadArea, isSaved, mapSource, onMapsChange } from '../features/maps';
+import { mapSource } from '../features/maps';
+import { usePlanMap } from './MapSave';
 
 
 export function Plan({ wide, focus }: { wide?: boolean; focus?: string }) {
@@ -127,9 +128,7 @@ function Ready() {
   const [app, s] = useApp();
   const [busy, setBusy] = useState(false);
   const st = s.deviceStatus, gps = useGps(app);
-  const [dl, setDl] = useState<number | null>(null), [, tick] = useState(0);
-  useEffect(() => onMapsChange(() => tick(x => x + 1)), []);
-  const area = s.plan ? areaFor(s.plan.days.filter(d => d.lat != null && d.lng != null).map(d => ({ lat: d.lat!, lng: d.lng! }))) : null;
+  const m = usePlanMap(), online = app.isOnline(), busyMap = m.parts.some(x => x.pct != null);
   const ok = st === 'available';
   async function prepare() {
     setBusy(true);
@@ -142,12 +141,14 @@ function Ready() {
       <span className={`chipx ${s.plan ? 'g' : ''}`}><Ic n="mountain" s={12} /> Places {s.plan ? 'saved' : '(pick a route)'}</span>
       <span className={`chipx ${ok ? 'g' : st === 'downloading' ? 'a' : 'r'}`}><Ic n="chip" s={12} /> Gemini Nano: {ok ? 'ready' : st === 'downloading' ? 'downloading' : st === 'downloadable' ? 'not downloaded' : st === 'no_api' ? 'not on this browser' : 'not available'}</span>
       <span className="chipx g"><Ic n="tap" s={12} /> Tap form: always</span>
-      {area ? <span className={`chipx ${isSaved(area) ? 'g' : 'a'}`}><Ic n="map" s={12} /> Map: {isSaved(area) ? 'saved on this phone' : dl != null ? `downloading ${dl}%` : 'not saved'}</span>
-        : s.plan && <span className="chipx"><Ic n="map" s={12} /> Map: online only for this area</span>}
+      {!m.none ? <span className={`chipx ${m.allSaved ? 'g' : 'a'}`}><Ic n="map" s={12} /> Map: {m.allSaved ? 'saved on this phone' : busyMap ? 'downloading' : m.parts.some(x => x.saved) ? 'partly saved' : 'not saved'}</span>
+        : s.plan && <span className="chipx"><Ic n="map" s={12} /> Map: give the places a position first</span>}
       <span className={`chipx ${gps.perm === 'granted' ? 'g' : gps.perm === 'denied' ? 'r' : 'a'}`}><Ic n="pin" s={12} /> GPS: {gps.perm === 'granted' ? (s.pos ? (s.pos.alt != null ? 'on · altitude measured' : 'on · no altitude here, uses the plan') : 'allowed') : gps.perm === 'denied' ? 'blocked' : gps.perm === 'none' ? 'not on this device' : 'not allowed yet'}</span>
     </div>
-    {area && !isSaved(area) && <button className="btn sm" disabled={dl != null} onClick={async () => { setDl(0); const ok = await downloadArea(area, setDl); setDl(null); toast(ok ? 'Map saved: it works with no signal now.' : 'Download failed. Try again on Wi-Fi.'); }}>{dl != null ? <span className="spin" /> : <Ic n="map" s={14} />} Download map ({(area.bytes / 1e6).toFixed(1)} MB)</button>}
-    {area && isSaved(area) && <button className="btn sm ghost" onClick={() => void deleteArea(area)}><Ic n="trash" s={14} /> Remove saved map</button>}
+    {m.parts.map(x => <div className="row" key={x.id} style={{ gap: 6, marginTop: 6, flexWrap: 'wrap' }}>
+      <span className="grow mut" style={{ fontSize: 12 }}><b style={{ color: 'var(--ink)' }}>{x.label}</b> · {x.size}{m.source === 'ofm' ? ' · OpenFreeMap' : ''}{x.saved ? ' · saved' : ''}</span>
+      {x.saved ? <button className="btn sm ghost" style={{ margin: 0 }} onClick={x.remove}><Ic n="trash" s={14} /> Remove</button>
+        : <button className="btn sm" style={{ margin: 0 }} disabled={!online || busyMap} onClick={x.save}>{x.pct != null ? <><span className="spin" /> {x.pct}%</> : <><Ic n="map" s={14} /> Download map</>}</button>}</div>)}
     {gps.perm === 'prompt' && <button className="btn sm" onClick={gps.ask}><Ic n="pin" s={14} /> Allow location</button>}
     {gps.perm === 'denied' && <div className="mut" style={{ marginTop: 4 }}>Location is blocked: allow it in the browser's site settings. The app still works from the plan.</div>}
     {!ok && st !== 'no_api' && st !== 'unavailable' && app.adapters.prepareDevice && <button className="btn sm" disabled={busy} onClick={prepare}>{busy ? <span className="spin" /> : <Ic n="chip" s={14} />} Download Gemini Nano</button>}

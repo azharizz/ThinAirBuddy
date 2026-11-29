@@ -8,8 +8,7 @@ import { changeText, nightAt } from '../features/weather';
 import { AltProfile, NightsMini, TrackMap } from './charts';
 import { ago, Av, Badge, go, hhmm, hm, Hd, Ic, km, scoreText, Spark, Tile, toast, totals, useApp, useGps } from './kit';
 import { Mascot } from './Mascot';
-import { areaFor, downloadArea, isSaved, onMapsChange } from '../features/maps';
-import { lookupPlace } from '../domain/plan';
+import { usePlanMap } from './MapSave';
 
 export function Today({ focus }: { focus?: string }) {
   const [app, s] = useApp();
@@ -96,23 +95,18 @@ function nextPlanPoints(app: ReturnType<typeof useApp>[0]) {
 
 /** Setup before the trip, as a checklist that ticks itself: plan, people, phones, offline map. Gone once all is done or the trip starts. */
 function GetStarted() {
-  const [app, s] = useApp();
-  const [dl, setDl] = useState<number | null>(null), [, tick] = useState(0);
-  useEffect(() => onMapsChange(() => tick(x => x + 1)), []);
-  const p = s.plan, start = p ? lookupPlace(p.start.place) : null;
-  const pts = p ? [...(start?.lat != null && start.lng != null ? [{ lat: start.lat, lng: start.lng }] : []), ...p.days.filter(d => d.lat != null && d.lng != null).map(d => ({ lat: d.lat!, lng: d.lng! }))] : [];
-  const area = areaFor(pts), online = app.isOnline();
-  const own = s.people.filter(x => x.device === 'companion');
-  const mb = area ? `${(area.bytes / 1e6).toFixed(1)} MB` : '';
+  const [app, s] = useApp(), m = usePlanMap(), online = app.isOnline();
+  const p = s.plan, own = s.people.filter(x => x.device === 'companion');
+  const next = m.parts.find(x => !x.saved), busy = m.parts.find(x => x.pct != null);
+  const btn = (x: typeof next) => x && <button className="btn sm" disabled={!online || !!busy} onClick={e => { e.stopPropagation(); x.save(); }}>{busy ? `${busy.pct}%` : m.parts.length > 1 ? `Download ${x.label.toLowerCase().replace(' of', '/')}` : 'Download'}</button>;
+  const savedN = m.parts.filter(x => x.saved).length;
   const steps: { n: string; t: string; sub: string; done: boolean; to?: string; act?: React.ReactNode }[] = [
-    { n: 'map', t: 'Plan the trip', sub: p ? `${p.route ?? 'Own plan'} · ${p.days.length} days` : 'Pick a route or type the days. Optional: the app also works from GPS.', done: !!p, to: '#/plan' },
+    { n: 'map', t: 'Plan the trip', sub: p ? `${p.route ?? 'Own plan'} · ${p.days.length} days` : 'Pick a route, or type or search any place in the world. Optional: the app also works from GPS.', done: !!p, to: '#/plan' },
     { n: 'users', t: 'Add the people with you', sub: s.people.length ? s.people.map(x => x.name.split(' ')[0]).join(', ') : 'Name, age, language, medicines. Stays on this phone.', done: s.people.length > 0, to: '#/plan/people' },
     { n: 'link', t: 'Pair phones and family', sub: !s.people.length ? 'Own phones send their checks; family follows on the web.' : !own.length ? 'Nobody has an own phone. Family can follow any time from Pair.' : `${own.filter(x => x.paired).length} of ${own.length} own phones paired`, done: s.people.length > 0 && own.every(x => x.paired), to: '#/pair' },
-    !p ? { n: 'down', t: 'Offline map', sub: 'Checked after the plan: the map for its area, to keep on this phone.', done: false }
-      : !area ? { n: 'down', t: 'Offline map', sub: 'No map file for this area. With no signal the app draws its own map from your GPS track.', done: true }
-      : isSaved(area) ? { n: 'down', t: 'Offline map saved', sub: `This area (${mb}) works with no signal.`, done: true }
-      : { n: 'down', t: 'Offline map', sub: online ? `This plan's area: ${mb}. Save it now, on Wi-Fi.` : `This plan's area: ${mb}. Needs signal to download.`, done: false,
-          act: <button className="btn sm" disabled={!online || dl != null} onClick={async e => { e.stopPropagation(); setDl(0); const ok = await downloadArea(area, setDl); setDl(null); toast(ok ? 'Map saved: it works with no signal now.' : 'Download failed. Try again on Wi-Fi.'); }}>{dl != null ? `${dl}%` : 'Download'}</button> },
+    !p || m.none ? { n: 'down', t: 'Offline map', sub: p ? 'Give the plan places with a position (search or the map pin), then save their map here.' : 'Checked after the plan: the map of its area, to keep on this phone.', done: false, to: p ? '#/plan' : undefined }
+      : m.allSaved ? { n: 'down', t: 'Offline map saved', sub: `${m.parts.length > 1 ? `All ${m.parts.length} parts` : 'This area'} (${m.parts.map(x => x.size).join(' + ')}) work with no signal.`, done: true }
+      : { n: 'down', t: 'Offline map', sub: (m.parts.length > 1 ? `${m.parts.length} parts (${savedN} saved), ${m.parts.map(x => x.size).join(' + ')}` : `This plan's area: ${next!.size}`) + (online ? '. Save it now, on Wi-Fi.' : '. Needs signal to download.'), done: false, act: btn(next) },
   ];
   const left = steps.filter(x => !x.done).length;
   if (!left && s.people.length) return null;

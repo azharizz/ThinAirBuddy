@@ -70,9 +70,9 @@ export function TrackMap(o: MapOpts) {
   useEffect(() => onMapsChange(() => tick(x => x + 1)), []);
   const cur = o.trail[o.trail.length - 1], src = cur ? mapSource(cur, app.isOnline()) : null;
   const drawn = <DrawnMap {...o} />;
-  if (!src) return <>{drawn}{cur && !o.lastOnly && <div className="mut" style={{ fontSize: 11, marginTop: 4 }}>Drawn map: no signal and no map saved for this area{areaAt(cur) ? ' (Plan → Ready for offline → Download map)' : ''}.</div>}</>;
+  if (!src) return <>{drawn}{cur && !o.lastOnly && <div className="mut" style={{ fontSize: 11, marginTop: 4 }}>Drawn map: no signal and no map saved for this area (save it on Wi-Fi: Plan → Ready for offline → Download map).</div>}</>;
   return <MapGuard fallback={drawn}><Suspense fallback={drawn}><RealMap {...o} source={src} /></Suspense>
-    {!o.lastOnly && <div className="mut" style={{ fontSize: 11, marginTop: 4 }}>{src.kind === 'offline' ? 'Map saved on this phone: works with no signal.' : 'Map from the internet: save it for no signal in Plan → Ready for offline.'}</div>}</MapGuard>;
+    {!o.lastOnly && <div className="mut" style={{ fontSize: 11, marginTop: 4 }}>{src.kind === 'offline' || src.kind === 'ofm-offline' ? 'Map saved on this phone: works with no signal.' : 'Map from the internet: save it for no signal in Plan → Ready for offline.'}</div>}</MapGuard>;
 }
 const RealMap = lazy(() => import('./RealMap'));
 /** No WebGL or a broken map file: show the drawn map instead (never a blank card). */

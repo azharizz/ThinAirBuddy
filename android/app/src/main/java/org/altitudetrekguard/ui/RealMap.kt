@@ -28,6 +28,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.*
 import org.altitudetrekguard.domain.MapArea
+import org.altitudetrekguard.domain.OfflineMap
 import org.altitudetrekguard.domain.TrackPt
 import org.maplibre.android.MapLibre
 import org.maplibre.android.camera.CameraUpdateFactory
@@ -61,13 +62,57 @@ object Maps {
     fun areaAt(lat: Double, lng: Double) = areas.firstOrNull { it.has(lat, lng) }
     fun areaFor(pts: List<Pair<Double, Double>>) = areas.maxByOrNull { a -> pts.count { (la, lo) -> a.has(la, lo) } }?.takeIf { a -> pts.any { (la, lo) -> a.has(la, lo) } }
     fun isSaved(ctx: Context, a: MapArea) = file(ctx, a).let { it.exists() && it.length() > 0 }
-    /** MapLibre style source URL, or null (draw the map from the trail). "osm" = OpenStreetMap's standard tiles. */
+    /** MapLibre style source, or null (draw the map from the trail): a saved bundled area, a saved area of your own plan
+     *  ("ofm-file:<id>", any place in the world), the bundled area online, OpenFreeMap online ("ofm"). "osm" is for picking only. */
     fun source(ctx: Context, lat: Double, lng: Double, online: Boolean): String? {
         val a = areaAt(lat, lng)
         if (a != null && isSaved(ctx, a)) return "pmtiles://file://${file(ctx, a).absolutePath}"
+        customs(ctx).firstOrNull { it.box.has(lat, lng) }?.let { return "ofm-file:${it.id}" }
         if (!online) return null
-        return if (a != null) "pmtiles://$BASE${a.file}" else "osm"
+        return if (a != null) "pmtiles://$BASE${a.file}" else "ofm"
     }
+
+    // ---------- any area: OpenFreeMap tiles for the plan's own area, saved as files (filesDir/ofm/<id>/z/x/y.pbf) ----------
+    data class Custom(val id: String, val box: OfflineMap.Box, val maxZ: Int, val tiles: Int, val bytes: Long, val savedAt: Long)
+    private var customList: List<Custom>? = null
+    private fun listFile(ctx: Context) = File(ctx.filesDir, "ofm/areas.json")
+    fun customs(ctx: Context): List<Custom> = customList ?: runCatching {
+        Json.parseToJsonElement(listFile(ctx).readText()).jsonArray.map { val o = it.jsonObject; val b = o["box"]!!.jsonArray.map { x -> x.jsonPrimitive.double }
+            Custom(o["id"]!!.jsonPrimitive.content, OfflineMap.Box(b[0], b[1], b[2], b[3]), o["maxZ"]!!.jsonPrimitive.int, o["tiles"]!!.jsonPrimitive.int, o["bytes"]!!.jsonPrimitive.long, o["savedAt"]!!.jsonPrimitive.long) }
+    }.getOrDefault(emptyList()).also { customList = it }
+    private fun saveList(ctx: Context, l: List<Custom>) { customList = l; listFile(ctx).apply { parentFile?.mkdirs() }.writeText(buildJsonArray { l.forEach { c -> add(buildJsonObject {
+        put("id", c.id); put("box", buildJsonArray { listOf(c.box.w, c.box.s, c.box.e, c.box.n).forEach { add(it) } }); put("maxZ", c.maxZ); put("tiles", c.tiles); put("bytes", c.bytes); put("savedAt", c.savedAt) }) } }.toString()); version++ }
+    fun covered(ctx: Context, b: OfflineMap.Box) = customs(ctx).any { it.box.covers(b) }
+    private fun tileDir(ctx: Context, id: String) = File(ctx.filesDir, "ofm/$id")
+    /** One user-started download: <= 3,000 tiles, <= 50 MB, 4 at a time, our user agent. > 2% failed tiles = failed (nothing kept). */
+    suspend fun downloadCustom(ctx: Context, a: OfflineMap.Area, progress: (Int) -> Unit): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            val tpl = org.altitudetrekguard.adapters.getJson("https://tiles.openfreemap.org/planet").jsonObject["tiles"]!!.jsonArray[0].jsonPrimitive.content
+            val tiles = OfflineMap.tiles(a.box, a.maxZ); if (tiles.size > OfflineMap.MAX_TILES) return@runCatching false
+            val dir = tileDir(ctx, a.id); val next = java.util.concurrent.atomic.AtomicInteger(0); val done = java.util.concurrent.atomic.AtomicInteger(0)
+            val bytes = java.util.concurrent.atomic.AtomicLong(0); val failed = java.util.concurrent.atomic.AtomicInteger(0); val stop = java.util.concurrent.atomic.AtomicBoolean(false)
+            kotlinx.coroutines.coroutineScope { repeat(OfflineMap.PARALLEL) { launch {
+                while (!stop.get()) { val k = next.getAndIncrement(); if (k >= tiles.size) break; val (z, x, y) = tiles[k]
+                    runCatching { val c = URL(tpl.replace("{z}", "$z").replace("{x}", "$x").replace("{y}", "$y")).openConnection() as HttpURLConnection
+                        c.connectTimeout = 15_000; c.readTimeout = 20_000; c.setRequestProperty("User-Agent", org.altitudetrekguard.adapters.USER_AGENT)
+                        try { when (c.responseCode) { in 200..299 -> { val b = c.inputStream.readBytes(); if (bytes.addAndGet(b.size.toLong()) > OfflineMap.MAX_BYTES) stop.set(true)
+                                File(dir, "$z/$x/$y.pbf").apply { parentFile?.mkdirs() }.writeBytes(b) }
+                            204, 404 -> {} else -> failed.incrementAndGet() } } finally { c.disconnect() } }.onFailure { failed.incrementAndGet() }
+                    val d = done.incrementAndGet(); withContext(Dispatchers.Main) { progress(100 * d / tiles.size) } } } } }
+            if (stop.get() || failed.get() > tiles.size * 0.02) { dir.deleteRecursively(); return@runCatching false }
+            withContext(Dispatchers.Main) { saveList(ctx, customs(ctx).filter { it.id != a.id } + Custom(a.id, a.box, a.maxZ, tiles.size, bytes.get(), System.currentTimeMillis())) }
+            true
+        }.getOrDefault(false)
+    }
+    fun deleteCustom(ctx: Context, b: OfflineMap.Box) { val gone = customs(ctx).filter { it.box.w <= b.e && it.box.e >= b.w && it.box.s <= b.n && it.box.n >= b.s }
+        gone.forEach { tileDir(ctx, it.id).deleteRecursively() }; saveList(ctx, customs(ctx) - gone.toSet()) }
+    /** Start a custom-area download once, in the app's scope (leaving the screen doesn't stop it). */
+    fun startCustom(ctx: Context, a: OfflineMap.Area, done: (Boolean) -> Unit) {
+        if (a.id in progress) return
+        progress[a.id] = 0
+        appScope.launch { val ok = downloadCustom(ctx.applicationContext, a) { progress[a.id] = it }; progress.remove(a.id); version++; done(ok) }
+    }
+    private var ofmLayers: JsonArray? = null
     suspend fun download(ctx: Context, a: MapArea, progress: (Int) -> Unit): Boolean = withContext(Dispatchers.IO) {
         runCatching {
             val c = URL(BASE + a.file).openConnection() as HttpURLConnection
@@ -91,6 +136,15 @@ object Maps {
     }
     private var style: JsonArray? = null
     fun styleJson(ctx: Context, src: String): String {
+        if (src == "ofm" || src.startsWith("ofm-file:")) {
+            // OpenFreeMap (OpenMapTiles schema), no text layers: our own pills name the places, so an offline area is tiles only.
+            val layers = ofmLayers ?: Json.parseToJsonElement(ctx.assets.open("ui/ofm-style.json").bufferedReader().readText()).jsonObject["layers"]!!.jsonArray.also { ofmLayers = it }
+            val c = if (src == "ofm") null else customs(ctx).firstOrNull { it.id == src.removePrefix("ofm-file:") }
+            return buildJsonObject { put("version", 8); putJsonObject("sources") { putJsonObject("openmaptiles") { put("type", "vector"); put("attribution", "OpenFreeMap © OpenMapTiles Data from OpenStreetMap")
+                if (c == null) put("url", "https://tiles.openfreemap.org/planet")
+                else { put("tiles", buildJsonArray { add("file://${tileDir(ctx, c.id).absolutePath}/{z}/{x}/{y}.pbf") }); put("minzoom", OfflineMap.MIN_Z); put("maxzoom", c.maxZ)
+                    put("bounds", buildJsonArray { listOf(c.box.w, c.box.s, c.box.e, c.box.n).forEach { add(it) } }) } } }; put("layers", layers) }.toString()
+        }
         if (src == "osm") return """{"version":8,"sources":{"base":{"type":"raster","tiles":["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],"tileSize":256,"maxzoom":19,"attribution":"© OpenStreetMap"}},"layers":[{"id":"base","type":"raster","source":"base"}]}"""
         val layers = style ?: Json.parseToJsonElement(ctx.assets.open("ui/map-style.json").bufferedReader().readText()).jsonObject["layers"]!!.jsonArray.also { style = it }
         return buildJsonObject { put("version", 8); putJsonObject("sources") { putJsonObject("base") { put("type", "vector"); put("url", src); put("attribution", "© OpenStreetMap · Protomaps") } }; put("layers", layers) }.toString()

@@ -183,6 +183,8 @@ export async function freshInstall() {
   for (const k of Object.keys(localStorage)) if (k.startsWith('tab:') && k !== 'tab:sim:open') localStorage.removeItem(k);
   // Firebase's own caches stay: deleting them under another open tab hangs Firestore, and a new trip id starts clean anyway.
   for (const d of await indexedDB.databases?.() ?? []) if (d.name && !/^(firestore|firebase)/.test(d.name)) indexedDB.deleteDatabase(d.name);
+  // a new install has no saved maps either
+  try { for (const k of await caches.keys()) if (k.startsWith('tab-maps')) await caches.delete(k); } catch { /* no Cache Storage */ }
   localStorage.setItem(FRESH, String(Date.now())); localStorage.removeItem(FRESH); // tells the other tabs to reload
   location.hash = '#/today'; location.reload();
 }

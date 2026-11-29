@@ -424,20 +424,23 @@ private fun PlanScreen(app: AtgApp, go: (String) -> Unit) {
 @Composable private fun ReadyCard(trek: TrekApp) {
     if (trek.v < 0) return // redraw on every state change
     val ctx = LocalContext.current; val scope = rememberCoroutineScope(); val st = trek.deviceStatus; val ok = st == "available"
-    val area = trek.state.plan?.days?.filter { it.lat != null && it.lng != null }?.let { Maps.areaFor(it.map { d -> d.lat!! to d.lng!! }) }
-    val saved = area != null && Maps.isSaved(ctx, area); val dl = area?.let { Maps.progress[it.file] }
+    val m = planMap(trek, ctx); val busyMap = m.parts.any { it.pct != null }; val allSaved = m.parts.isNotEmpty() && m.parts.all { it.saved }
     CardBox { Hd("phone", if (ok) "dev" else "mute", "Ready for offline", "download on Wi-Fi, before you go")
         BtnRow {
             Chip("Places ${if (trek.state.plan != null) "saved" else "(pick a route)"}", "mountain", if (trek.state.plan != null) "g" else "")
             Chip("Gemini Nano: ${if (ok) "ready" else when (st) { "downloading" -> "downloading"; "downloadable" -> "not downloaded"; else -> "not on this phone" }}", "chip", if (ok) "g" else if (st == "downloading") "a" else "r")
             Chip("Tap form: always", "tap", "g")
-            if (area != null) Chip("Map: ${if (saved) "saved on this phone" else dl?.let { "downloading $it%" } ?: "not saved"}", "map", if (saved) "g" else "a")
-            else if (trek.state.plan != null) Chip("Map: online only for this area", "map")
+            if (m.parts.isNotEmpty()) Chip("Map: ${if (allSaved) "saved on this phone" else if (busyMap) "downloading" else if (m.parts.any { it.saved }) "partly saved" else "not saved"}", "map", if (allSaved) "g" else "a")
+            else if (trek.state.plan != null) Chip("Map: give the places a position first", "map")
             Chip("GPS: ${if (Gps.allowed(ctx)) (if (Barometer.available(ctx)) "on · barometer" else "on") else "not allowed"}", "pin", if (Gps.allowed(ctx)) "g" else "a")
         }
         BtnRow {
-            if (area != null && !saved) SmallBtn(dl?.let { "Downloading $it%" } ?: "Download map (${"%.1f".format(area.bytes / 1e6)} MB)", icon = "map", enabled = dl == null) { Maps.start(ctx, area) { ok -> if (!ok) android.widget.Toast.makeText(ctx, "Download failed. Try again on Wi-Fi.", android.widget.Toast.LENGTH_LONG).show() } }
-            if (area != null && saved) SmallBtn("Remove saved map", ghost = true, icon = "trash") { Maps.delete(ctx, area); Maps.version++ }
+        }
+        m.parts.forEach { x -> Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Mu("${x.label} · ${x.size}${if (m.ofm) " · OpenFreeMap" else ""}${if (x.saved) " · saved" else ""}", 12, Modifier.weight(1f))
+            if (x.saved) SmallBtn("Remove", ghost = true, icon = "trash") { x.remove() }
+            else SmallBtn(x.pct?.let { "$it%" } ?: "Download map", icon = "map", enabled = !busyMap && trek.isOnline()) { x.save() } } }
+        BtnRow {
             if (st == "downloadable") SmallBtn("Download Gemini Nano", icon = "chip") { (trek.adapters.inference as? FirebaseAiLogicInference)?.let { inf -> scope.launch { runCatching { inf.download().collect { } }; trek.checkDevice() } } }
         }
         if (st == "unavailable" || st == "no_api") Mu("No on-device model here (needs Pixel 10/11 or Galaxy S26+). Checks use the 4-question tap form: same score, no AI, never a silent cloud call.", 12, Modifier.padding(top = 6.dp)) }
@@ -723,27 +726,23 @@ private fun nextWhen(trek: TrekApp, at: Long): String = trek.facts().arrivedAt.l
 @Composable private fun GetStarted(trek: TrekApp, go: (String) -> Unit) {
     if (trek.v < 0 || Maps.version < 0) return // redraw on state and map changes
     val ctx = LocalContext.current; val s = trek.state; val p = s.plan
-    val start = p?.let { trek.routes.lookup(it.startPlace) }
-    val pts = (listOfNotNull(start?.lat?.let { la -> start.lng?.let { la to it } }) + (p?.days ?: emptyList()).filter { it.lat != null && it.lng != null }.map { it.lat!! to it.lng!! })
-    val area = if (p != null) Maps.areaFor(pts) else null
-    val saved = area != null && Maps.isSaved(ctx, area); val dl = area?.let { Maps.progress[it.file] }
-    val own = s.people.filter { it.device == "companion" }; val mb = area?.let { "%.1f MB".format(it.bytes / 1e6) } ?: ""
+    val m = planMap(trek, ctx); val next = m.parts.firstOrNull { !it.saved }; val busy = m.parts.firstOrNull { it.pct != null }
+    val own = s.people.filter { it.device == "companion" }; val savedN = m.parts.count { it.saved }
     data class St(val icon: String, val t: String, val sub: String, val done: Boolean, val to: String? = null)
     val steps = listOf(
         St("map", "Plan the trip", p?.let { "${it.route ?: "Own plan"} · ${it.days.size} days" } ?: "Pick a route or type the days. Optional: the app also works from GPS.", p != null, "plan"),
         St("users", "Add the people with you", if (s.people.isNotEmpty()) s.people.joinToString(", ") { it.name.substringBefore(' ') } else "Name, age, language, medicines. Stays on this phone.", s.people.isNotEmpty(), "plan"),
         St("link", "Pair phones and family", if (s.people.isEmpty()) "Own phones send their checks; family follows on the web." else if (own.isEmpty()) "Nobody has an own phone. Family can follow any time from Pair." else "${own.count { it.paired }} of ${own.size} own phones paired", s.people.isNotEmpty() && own.all { it.paired }, "pair"),
-        if (p == null) St("down", "Offline map", "Checked after the plan: the map for its area, to keep on this phone.", false)
-        else if (area == null) St("down", "Offline map", "No map file for this area. With no signal the app draws its own map from your GPS track.", true)
-        else if (saved) St("down", "Offline map saved", "This area ($mb) works with no signal.", true)
-        else St("down", "Offline map", if (trek.isOnline()) "This plan's area: $mb. Save it now, on Wi-Fi." else "This plan's area: $mb. Needs signal to download.", false))
+        if (p == null || m.parts.isEmpty()) St("down", "Offline map", if (p != null) "Give the plan places with a position (search or the map pin), then save their map here." else "Checked after the plan: the map of its area, to keep on this phone.", false, if (p != null) "plan" else null)
+        else if (m.parts.all { it.saved }) St("down", "Offline map saved", "${if (m.parts.size > 1) "All ${m.parts.size} parts" else "This area"} (${m.parts.joinToString(" + ") { it.size }}) work with no signal.", true)
+        else St("down", "Offline map", (if (m.parts.size > 1) "${m.parts.size} parts ($savedN saved), ${m.parts.joinToString(" + ") { it.size }}" else "This plan's area: ${next!!.size}") + if (trek.isOnline()) ". Save it now, on Wi-Fi." else ". Needs signal to download.", false))
     val left = steps.count { !it.done }
     if (left == 0 && s.people.isNotEmpty()) return
     CardBox { Hd("map", "plan", "Get started", if (left > 0) "$left of ${steps.size} left · at home, on Wi-Fi" else "all set")
         steps.forEachIndexed { i, st -> Row(Modifier.fillMaxWidth().padding(top = 7.dp).clip(RoundedCornerShape(16.dp)).background(Soft).clickable(enabled = st.to != null) { st.to?.let(go) }.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(if (st.done) G2 else Color(0xFFEEF1F5)), contentAlignment = Alignment.Center) { if (st.done) Ic("ok", 17, GInk, 2.6f) else T("${i + 1}", 14, FontWeight.ExtraBold, Color(0xFF6B7488)) }
             Spacer(Modifier.width(11.dp)); Column(Modifier.weight(1f)) { T(st.t, 14, FontWeight.ExtraBold); Mu(st.sub) }
-            if (st.icon == "down" && area != null && !saved) SmallBtn(dl?.let { "$it%" } ?: "Download", enabled = dl == null && trek.isOnline()) { Maps.start(ctx, area) { ok -> if (!ok) android.widget.Toast.makeText(ctx, "Download failed. Try again on Wi-Fi.", android.widget.Toast.LENGTH_SHORT).show() } }
+            if (st.icon == "down" && next != null && !st.done) SmallBtn(busy?.pct?.let { "$it%" } ?: if (m.parts.size > 1) "Download ${next.label.lowercase().replace(" of", "/")}" else "Download", enabled = busy == null && trek.isOnline()) { next.save() }
             else if (st.to != null) Ic("chev", 18, Mut) } } }
 }
 
@@ -791,3 +790,23 @@ private class PlaceSearch { var q by mutableStateOf(""); var hits by mutableStat
 
 /** "2 h ago", "3 days ago": how old a forecast is. */
 private fun agoText(ms: Long): String { val m = ms / 60_000; return when { m < 2 -> "just now"; m < 60 -> "$m min ago"; m < 48 * 60 -> "${m / 60} h ago"; else -> "${m / 1440} days ago" } }
+
+/** The offline map for this plan, wherever it is: a bundled route file, or the plan's own area from OpenFreeMap
+ *  (one or more user-started downloads within the provider's limits). Mirrors web/src/ui/MapSave.tsx. */
+private class MapPart(val id: String, val label: String, val size: String, val saved: Boolean, val pct: Int?, val save: () -> Unit, val remove: () -> Unit)
+private class PlanMap(val parts: List<MapPart>, val ofm: Boolean)
+@Composable private fun planMap(trek: TrekApp, ctx: android.content.Context): PlanMap {
+    if (Maps.version < 0) return PlanMap(emptyList(), false)
+    val p = trek.state.plan ?: return PlanMap(emptyList(), false)
+    val st = trek.routes.lookup(p.startPlace)
+    val pts = listOfNotNull(st?.lat?.let { la -> st.lng?.let { la to it } }) + p.days.filter { it.lat != null && it.lng != null }.map { it.lat!! to it.lng!! }
+    if (pts.isEmpty()) return PlanMap(emptyList(), false)
+    val mb = { b: Long -> if (b < 10_000_000) "%.1f MB".format(b / 1e6) else "%.0f MB".format(b / 1e6) }
+    val toast = { ok: Boolean -> android.widget.Toast.makeText(ctx, if (ok) "Map saved: it works with no signal now." else if (trek.isOnline()) "Download failed. Try again on Wi-Fi." else "Downloading a map needs signal.", android.widget.Toast.LENGTH_SHORT).show() }
+    Maps.areaFor(pts)?.let { a -> val saved = Maps.isSaved(ctx, a)
+        return PlanMap(listOf(MapPart(a.file, "This route area", mb(a.bytes), saved, Maps.progress[a.file], { Maps.start(ctx, a, toast) }, { Maps.delete(ctx, a); Maps.version++ })), false) }
+    val areas = OfflineMap.planAreas(pts)
+    return PlanMap(areas.mapIndexed { k, a -> val own = Maps.customs(ctx).firstOrNull { it.id == a.id }
+        MapPart(a.id, if (areas.size > 1) "Part ${k + 1} of ${areas.size}" else "This plan's area", own?.let { mb(it.bytes) } ?: "about ${mb(a.estBytes)}", Maps.covered(ctx, a.box), Maps.progress[a.id],
+            { Maps.startCustom(ctx, a, toast) }, { Maps.deleteCustom(ctx, a.box) }) }, true)
+}

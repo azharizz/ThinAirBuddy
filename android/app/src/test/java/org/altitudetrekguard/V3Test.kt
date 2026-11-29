@@ -88,4 +88,14 @@ class V3Test {
         assertEquals(2, p.nights.size); assertEquals(mapOf("Namche" to -7), p.now); assertEquals(-10, Wx.nightAt(p, "Namche (rest)", "2026-12-01")?.lowC)
         assertEquals(p, Wx.fromJson(Wx.toJson(p)))
     }
+
+    @Test fun offlineMapAreasStayWithinTheProviderLimits() {
+        val trek = listOf(-9.53 to -77.53, -9.16 to -77.37, -9.02 to -77.47, -9.01 to -77.58)
+        val a = OfflineMap.planAreas(trek)
+        assertEquals(1, a.size); assertTrue(a[0].maxZ >= 13); assertEquals(a[0].tiles, OfflineMap.tiles(a[0].box, a[0].maxZ).size); assertTrue(a[0].tiles <= 3000)
+        val long = (0 until 30).map { 28 + it * 0.2 to 77 + it * 0.2 }
+        val b = OfflineMap.planAreas(long)
+        assertTrue(b.size > 1); b.forEach { assertTrue(it.tiles <= 3000); assertTrue(it.maxZ >= 12) }
+        assertEquals(null, OfflineMap.fitZoom(OfflineMap.Box(70.0, 20.0, 90.0, 40.0)))
+    }
 }
