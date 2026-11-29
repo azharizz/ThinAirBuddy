@@ -17,6 +17,10 @@ data class Geo(val altM: Int?, val lat: Double?, val lng: Double?)
 /** routes.json: bundled routes + offline gazetteer (shared with web). */
 class Routes(json: JsonObject) {
     val kinds: Map<String, Triple<String, String, List<String>>> = json["kinds"]!!.jsonObject.mapValues { (_, v) -> val o = v.jsonObject; Triple(o.s("label")!!, o.s("hint")!!, o.strings("routes")) }
+    val kindIcon: Map<String, String> = json["kinds"]!!.jsonObject.mapValues { (_, v) -> v.jsonObject.s("icon") ?: "map" }
+    /** Offline map areas (routes.json "maps"): id to file, bbox [w, s, e, n], bytes. */
+    val maps: List<MapArea> = (json["maps"]?.jsonObject ?: JsonObject(emptyMap())).filterKeys { it != "_about" }.map { (id, v) -> val o = v.jsonObject; val b = o["bbox"]!!.jsonArray.map { it.jsonPrimitive.double }
+        MapArea(id, o.s("file")!!, b[0], b[1], b[2], b[3], o["bytes"]?.jsonPrimitive?.longOrNull ?: 0L) }
     private val routes = json["routes"]!!.jsonObject
     private val gaz: Map<String, Geo> = json["gazetteer"]!!.jsonObject.mapValues { (_, v) -> val a = v.jsonArray; Geo(a[0].jsonPrimitive.intOrNull, a[1].jsonPrimitive.doubleOrNull, a[2].jsonPrimitive.doubleOrNull) }
     val named: List<Pair<String, Geo>> = gaz.filter { it.value.lat != null }.map { (k, v) -> k.split(' ').joinToString(" ") { w -> w.replaceFirstChar(Char::uppercase) } to v }
@@ -210,3 +214,7 @@ private val WORD_NUM = mapOf("one" to "1", "two" to "2", "three" to "3", "four" 
 /** Numbers the person actually said, as digits ("two litres" -> 2). Anything else the AI writes becomes "?". */
 fun spokenNumbers(t: String): Set<String> = (Regex("\\d+(?:[.,]\\d+)?").findAll(t).map { it.value } + t.lowercase().split(Regex("[^a-záéíóúñ]+")).mapNotNull { WORD_NUM[it] }).toSet()
 fun keepSaidNumbers(detail: String, said: Set<String>) = detail.replace(Regex("\\d+(?:[.,]\\d+)?")) { if (it.value in said) it.value else "?" }
+
+data class MapArea(val id: String, val file: String, val west: Double, val south: Double, val east: Double, val north: Double, val bytes: Long) {
+    fun has(lat: Double, lng: Double) = lng in west..east && lat in south..north
+}

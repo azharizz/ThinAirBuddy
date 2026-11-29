@@ -41,6 +41,8 @@ npm run dev         # http://localhost:5173
 ```
 The Firebase project is **thinairbuddy** (config in `web/.env.local`, never committed): every AI answer is real Gemini (Nano on the device via Chrome's built-in model, Gemini in the cloud via Firebase AI Logic) and the outbox writes to real Firestore. Without the config there is no AI at all (tap form only), never canned answers. The **Simulator** rail (right edge, outside the app UI) changes only the inputs a laptop can't produce: clock, GPS walk, losing signal, night low, oxygen gauge reads, the synthetic people and their words; it can also break the real AI on purpose (no Nano, slow or failing cloud) to show the fallbacks. Its "What the code did" block shows the real reaction. The project stays on the free Spark plan: Maps/Search grounding isn't included there (429), so the plan re-check and medicine answers are asked without the tool and shown with "no sources". The giraffe's moods (idle, happy, worried, alarm, cold, sleepy, thinking, listening) follow the app's state; `#/mascots` shows them all.
 
+**Map, photo, barometer.** The trail map is real OpenStreetMap data drawn with MapLibre (web: MapLibre GL JS; Android: MapLibre Native): one small Protomaps extract per route area (`web/public/maps/*.pmtiles`, about 21 MB in all). "Download map" saves an area on the phone so it works with no signal; outside those areas, with signal, it uses OpenStreetMap's standard tiles; with neither, the app's own drawn map. "Photo" on the Plan screen sends a picture of a printed or handwritten itinerary to cloud Gemini (needs signal), which fills the days; altitudes still come from the offline place list and every row stays editable. On Android, when GPS gives no altitude, the phone's barometer fills in, calibrated against the last good GPS altitude.
+
 **Android** (Kotlin + Jetpack Compose)
 ```bash
 cd android
@@ -72,4 +74,4 @@ mock/     the clickable UX mock (no backend) the apps were built from
 Decision support based on published guidelines (WMS 2024; 2018 Lake Louise AMS score). **Not a medical device.** The app only ever says *OK to continue*, *don't go higher* or *go down now*, always shows the rule that fired, never sets an oxygen flow or a dose, and oxygen never turns a red verdict green. All data in this repo is synthetic.
 
 ## Credits
-Apache-2.0. Place data © OpenStreetMap contributors. Weather: [Open-Meteo](https://open-meteo.com) (CC BY 4.0). QR: qrcode-generator (MIT), ZXing (Apache-2.0).
+Apache-2.0. Place and map data © OpenStreetMap contributors (ODbL); map tiles built with [Protomaps](https://protomaps.com); MapLibre (BSD-3-Clause). Weather: [Open-Meteo](https://open-meteo.com) (CC BY 4.0). QR: qrcode-generator (MIT), ZXing (Apache-2.0).

@@ -41,6 +41,8 @@ export async function downloadArea(a: MapArea, onProgress?: (pct: number) => voi
       parts.push(value); got += value.length; onProgress?.(Math.min(100, Math.round(100 * got / total)));
     }
     const blob = new Blob(parts, { type: 'application/octet-stream' });
+    // Only a real map file is saved: a PMTiles archive starts with "PMTiles" (a missing file can come back as a web page).
+    if (new TextDecoder().decode(await blob.slice(0, 7).arrayBuffer()) !== 'PMTiles') return false;
     await (await caches.open(CACHE)).put(`/maps/${a.file}`, new Response(blob));
     saved.add(a.file); changed(); return true;
   } catch { return false; }

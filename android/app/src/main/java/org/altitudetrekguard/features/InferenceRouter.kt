@@ -11,7 +11,7 @@ import org.altitudetrekguard.ports.*
 data class RunLog(val task: String, val status: String, val source: String?, val why: String, val ms: Long)
 data class RouteResult(val status: String, val data: JsonObject? = null, val source: String? = null, val raw: String? = null,
                        val errors: List<String> = emptyList(), val places: List<GroundingPlace> = emptyList())
-data class Extra(val vars: Map<String, String> = emptyMap(), val lat: Double? = null, val lng: Double? = null)
+data class Extra(val vars: Map<String, String> = emptyMap(), val lat: Double? = null, val lng: Double? = null, val image: Pair<String, String>? = null)
 
 /** The ONLY way features call AI. Same order as web: decide -> token budget -> privacy guard -> AI Logic -> timeout -> validate. */
 class InferenceRouter(
@@ -22,13 +22,14 @@ class InferenceRouter(
 
     private suspend fun call(task: String, p: TaskPolicy, mode: String, text: String?, x: Extra): InferenceResult {
         val primary = rules.models[p.model] ?: p.model
-        val req = InferenceRequest(task, prompt(task, x.vars), text, schemas.getValue(p.schema), mode, primary, p.grounding, x.lat, x.lng)
+        val req = InferenceRequest(task, prompt(task, x.vars), text, schemas.getValue(p.schema), mode, primary, p.grounding, x.lat, x.lng, x.image)
         val isDevice = mode.endsWith("device")
         // The model is still loading: wait (loading doesn't count), but at most one device timeout; still loading = stuck -> tap form.
         if (isDevice && kotlinx.coroutines.withTimeoutOrNull(rules.deviceMs * 3L) { warming.withLock { } } == null) throw IllegalStateException("on-device model not ready")
-        return try { withTimeout(if (isDevice) rules.deviceMs else rules.cloudMs) { inference.generate(req) } } catch (e: Exception) {
+        val cloudMs = if (x.image != null) rules.cloudMs * 3 else rules.cloudMs // reading a photo takes longer
+        return try { withTimeout(if (isDevice) rules.deviceMs else cloudMs) { inference.generate(req) } } catch (e: Exception) {
             val backup = rules.models.getValue("cloudLite")
-            if (!isDevice && primary != backup && e !is TimeoutCancellationException) withTimeout(rules.cloudMs) { inference.generate(req.copy(model = backup)) } else throw e
+            if (!isDevice && primary != backup && e !is TimeoutCancellationException) withTimeout(cloudMs) { inference.generate(req.copy(model = backup)) } else throw e
         }
     }
 

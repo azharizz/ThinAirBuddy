@@ -22,11 +22,15 @@ class TrekApp(
     var pos: TrackPt? = null; private set
     val logs = mutableListOf<RunLog>()
     private val listeners = mutableListOf<() -> Unit>()
+    /** Compose reads this in every screen: the screens get the same TrekApp instance, so they redraw because this changes. */
+    private val ver = androidx.compose.runtime.mutableIntStateOf(0)
+    val v: Int get() = ver.intValue
+    private fun changed() { ver.intValue++; listeners.forEach { it() } }
     fun listen(f: () -> Unit) { listeners += f }
     private fun set(f: (State) -> State) {
         synchronized(this) { state = f(state) }
         file?.let { runCatching { it.writeText(state.toJson().toString()) } }
-        listeners.forEach { it() }
+        changed()
     }
     fun replace(f: (State) -> State) = set(f)
     val router = InferenceRouter(adapters.inference, rules, schemas, prompts, { isOnline() }) { synchronized(logs) { logs += it; if (logs.size > 200) logs.removeAt(0) } }
@@ -73,10 +77,12 @@ class TrekApp(
     fun addRest(i: Int) = state.plan?.let { p -> setPlan(p.copy(days = addRestAfter(p.days, i), editedAt = now())) }
     fun delDay(i: Int) = state.plan?.let { p -> setPlan(p.copy(days = p.days.filterIndexed { k, _ -> k != i }, editedAt = now())) }
     /** AI fill: cloud with signal (PREFER_IN_CLOUD), Nano offline. AI only names places; altitudes come from the offline gazetteer. */
-    suspend fun fillPlan(text: String): Pair<Boolean, String?> {
-        val r = router.run("planFill", text)
+    /** A photo of the itinerary: cloud only (Gemini reads images). Same code half after: the gazetteer gives the altitudes. */
+    suspend fun fillPlan(text: String, image: Pair<String, String>? = null): Pair<Boolean, String?> {
+        val r = if (image != null) router.run("planPhoto", null, Extra(image = image)) else router.run("planFill", text)
         if (r.status != "ok" && r.status != "draft") return false to r.status
         val items = r.data!!["days"]!!.jsonArray.map { it.jsonObject }
+        if (items.isEmpty()) return false to "empty"
         val src = if (r.source == "cloud") "ai_cloud" else "ai_device"
         val days = routes.daysFromNames(items.map { (it.s("place") ?: "") to (it.b("rest") == true) }, src)
         val start = state.plan?.let { it.startPlace to it.startAltM } ?: ((placeHere() ?: "Start") to (altNow() ?: 1400))
@@ -196,7 +202,7 @@ class TrekApp(
     private val mutex = Mutex()
     suspend fun syncNow() = mutex.withLock {
         val on = !state.forceOffline && adapters.connectivity.check()
-        online = on; listeners.forEach { it() }
+        online = on; changed()
         if (!on) return@withLock
         val before = state.jobs
         val r = flush(before, adapters.sync, object : org.altitudetrekguard.ports.ConnectivityPort { override suspend fun check() = true }, router, rules.outboxPriority, now)
@@ -281,7 +287,7 @@ class TrekApp(
             if (last == null || haversineM(last.lat, last.lng, p.lat, p.lng) >= 25 || p.t - last.t >= 120_000) s.copy(trail = (s.trail + p).takeLast(20_000)) else s }
         return true
     }
-    suspend fun checkDevice(): String { deviceStatus = adapters.inference.onDeviceStatus(); listeners.forEach { it() }; return deviceStatus }
+    suspend fun checkDevice(): String { deviceStatus = adapters.inference.onDeviceStatus(); changed(); return deviceStatus }
     fun setForceOffline(v: Boolean) { set { it.copy(forceOffline = v) }; if (v) online = false }
     fun setShareNames(v: Boolean) { set { s -> s.copy(shareNames = v, jobs = if (v) s.jobs else s.jobs.map { j -> if (j.state == "sent" || j.data == null) j else j.copy(data = JsonObject(j.data.mapValues { (k, x) -> if (k == "name" || k == "age") JsonNull else x })) }) }; queueTrip() }
     fun reset() = set { State(tripId = "t-" + hex(20), groupCode = "TAB-" + hex(4).uppercase()) }

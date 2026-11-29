@@ -29,7 +29,7 @@ object Notify {
         val nm = c.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "Checks and re-checks", NotificationManager.IMPORTANCE_HIGH))
         val open = PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
-        val n = android.app.Notification.Builder(c, CHANNEL).setSmallIcon(R.drawable.ic_notify).setContentTitle("Thin Air Buddy · $title")
+        val n = android.app.Notification.Builder(c, CHANNEL).setSmallIcon(org.altitudetrekguard.R.drawable.ic_notify).setContentTitle("Thin Air Buddy · $title")
             .setContentText(body).setStyle(android.app.Notification.BigTextStyle().bigText(body)).setContentIntent(open).setAutoCancel(true).build()
         runCatching { nm.notify(id, n) }
     }
@@ -55,7 +55,9 @@ object Gps {
         val tm = c.getSystemService(Context.TELEPHONY_SERVICE) as TelephonyManager
         val l = LocationListener { loc ->
             val sig = if (Build.VERSION.SDK_INT >= 28) runCatching { tm.signalStrength?.level }.getOrNull() else null // 0-4 bars, no permission needed
-            onPoint(TrackPt(loc.latitude, loc.longitude, if (loc.hasAltitude()) loc.altitude else null, System.currentTimeMillis(), sig?.coerceAtMost(3)))
+            // Altitude: GPS when it measured one (and it calibrates the barometer); else the calibrated barometer; else none.
+            val alt = if (loc.hasAltitude()) loc.altitude.also { Barometer.calibrate(it) } else Barometer.calibratedAltitude()
+            onPoint(TrackPt(loc.latitude, loc.longitude, alt, System.currentTimeMillis(), sig?.coerceAtMost(3)))
         }
         listener = l
         for (p in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)) runCatching {

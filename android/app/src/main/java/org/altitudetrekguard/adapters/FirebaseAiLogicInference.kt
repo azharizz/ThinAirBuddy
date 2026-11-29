@@ -50,7 +50,11 @@ class FirebaseAiLogicInference : InferencePort {
         )
         // The schema also travels in the prompt; Validate.kt always checks the output.
         val prompt = "${r.prompt}\nReturn only JSON matching this JSON Schema: ${r.schema}" + (r.text?.let { "\n\n$it" } ?: "")
-        val res = model.generateContent(content { text(prompt) })
+        val res = try { model.generateContent(content { r.image?.let { (mime, b64) -> inlineData(android.util.Base64.decode(b64, android.util.Base64.DEFAULT), mime) }; text(prompt) }) }
+        catch (e: Exception) {
+            // Free (Spark) plan: Google Maps / Search grounding is not included (429). Ask again without the tool: no sources.
+            if ((maps || search) && Regex("\\b429\\b|quota", RegexOption.IGNORE_CASE).containsMatchIn(e.toString())) return generate(r.copy(grounding = null)) else throw e
+        }
         val places = res.candidates.firstOrNull()?.groundingMetadata?.groundingChunks.orEmpty().mapNotNull { c -> c.maps?.let { GroundingPlace(it.title, it.uri, it.placeId) } ?: c.web?.let { GroundingPlace(it.title, it.uri, null) } }
         return InferenceResult(res.text ?: "", if (res.inferenceSource == InferenceSource.ON_DEVICE) "device" else "cloud", places)
     }

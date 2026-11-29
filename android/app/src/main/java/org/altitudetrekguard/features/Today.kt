@@ -49,9 +49,10 @@ fun timeline(app: TrekApp): List<Step> {
     val steps = mutableListOf<Step>()
     steps += if (morning.isNotEmpty()) Step("morning", "done", "Morning check · ${hhmm(morning.minOf { it.at })}",
         if (morning.all { it.verdict == "ok" }) "${if (morning.size >= s.people.size) "Everyone" else "${morning.size} of ${s.people.size}"} OK${morning[0].altM?.let { " at ${"%,d".format(it)} m" } ?: ""}." else "Someone was not OK: see the people below.")
+        else if (app.state.checks.none { it.at < today0 }) Step("morning", "skip", "Morning check", "Starts tomorrow. The first check is this evening, after you arrive.")
         else Step("morning", if (due.any { it.kind == "morning" }) "now" else if (f.arrivedAt != null) "skip" else "next", "Morning check · %02d:00".format(app.rules.morningHour), "A reminder rings by itself. Check everyone before walking higher.")
     val walked = f.arrivedAt != null
-    steps += if (walked) Step("walk", "done", "Walked to ${app.placeHere() ?: "here"}", listOfNotNull(f.gainTodayM?.let { "${if (it >= 0) "+" else ""}$it m" }, f.signal?.takeIf { it.at > today0 }?.let { "data worked at ${it.name ?: "a spot"}" }).joinToString(" · ").ifEmpty { "Recorded by GPS, no internet needed." })
+    steps += if (walked) Step("walk", "done", "Arrived at ${app.placeHere() ?: "here"}", listOfNotNull(f.gainTodayM?.let { "${if (it >= 0) "+" else ""}$it m" }, f.signal?.takeIf { it.at > today0 }?.let { "data worked at ${it.name ?: "a spot"}" }).joinToString(" · ").ifEmpty { "Recorded by GPS, no internet needed." })
         else Step("walk", "next", app.planToday()?.let { "Walk to ${it.place.replace(Regex("\\s*\\(.*\\)"), "")}" } ?: "Today's walk", "GPS records the way, no internet needed.")
     val eve = due.filter { it.kind == "evening" || it.kind == "in_person" }
     val checked = if (walked) s.people.count { (app.latest(it.id)?.at ?: 0) >= f.arrivedAt!! } else 0
