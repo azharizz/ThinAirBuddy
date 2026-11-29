@@ -358,7 +358,7 @@ private fun PlanScreen(app: AtgApp, go: (String) -> Unit) {
                 Field(p.startAltM.toString(), "Start alt. (m)", Modifier.weight(1f)) { v -> trek.setPlan(p.copy(startAltM = v.toIntOrNull() ?: 0, editedAt = trek.now())) } }
             Matches(startSearch) { trek.pickPlace(-1, it) }
             if (p.startPlace.isNotBlank() && trek.routes.lookup(p.startPlace) == null) T("Unknown here: ${if (trek.isOnline()) "pick a match from the list, or " else ""}check the start altitude yourself.", 11, c = AInk, m = Modifier.padding(top = 2.dp))
-            Field(sd, "First night (start date, YYYY-MM-DD)") { v -> sd = v; if (v.isEmpty() || Regex("\\d{4}-\\d{2}-\\d{2}").matches(v)) trek.setPlan(p.copy(startDate = v.ifEmpty { null }, editedAt = trek.now())) }
+            DateField(p.startDate, "First night (start date)") { v -> sd = v ?: ""; trek.setPlan(p.copy(startDate = v, editedAt = trek.now())) }
             Mu("The start date tells followers where you should be each night (\"overdue\" after ${trek.rules.overdueHours} h of silence).", 11) }
     }
     CardBox { (p?.days ?: emptyList()).forEachIndexed { i, d ->
@@ -448,13 +448,21 @@ private fun PlanScreen(app: AtgApp, go: (String) -> Unit) {
 
 @Composable private fun PlanChart(p: Plan, w: List<Warn?>) {
     val alts = listOf(p.startAltM) + p.days.map { it.altM ?: 0 }; val known = alts.filter { it > 0 }; if (known.isEmpty()) return
-    val lo = (known.min() / 1000) * 1000f; val hi = ((known.max() + 500) / 1000 + 1) * 1000f
+    // Same scale as the web chart (web/src/ui/charts.tsx PlanChart): whole km below the lowest, +500 m rounded up above the highest.
+    val lo = (known.min() / 1000) * 1000f; val hi = kotlin.math.ceil((known.max() + 500) / 1000.0).toFloat() * 1000f
+    val lbl = remember { android.graphics.Paint().apply { isAntiAlias = true; textSize = 24f; textAlign = android.graphics.Paint.Align.RIGHT; color = android.graphics.Color.rgb(0x8A, 0x93, 0xA8) } }
     Canvas(Modifier.fillMaxWidth().height(150.dp)) {
-        fun X(i: Int) = size.width * (i + .5f) / alts.size
-        fun Y(a: Int) = 40f + (size.height - 52f) * (1 - (a - lo) / (hi - lo))
-        if (3000 in lo.toInt()..hi.toInt()) drawRect(Color(0xFFFFF6E6), Offset(0f, 0f), androidx.compose.ui.geometry.Size(size.width, Y(3000)))
-        val path = Path(); var first = true
-        alts.forEachIndexed { i, a -> if (a > 0 && (i == 0 || !p.days[i - 1].visit)) { if (first) path.moveTo(X(i), Y(a)) else path.lineTo(X(i), Y(a)); first = false } }
+        val left = 48f; val top = 40f; val bottom = size.height - 12f
+        fun X(i: Int) = left + (size.width - left - 16f) * (if (alts.size > 1) i.toFloat() / (alts.size - 1) else .5f)
+        fun Y(a: Int) = top + (bottom - top) * (1 - (a - lo) / (hi - lo))
+        // above 3,000 m (the sleeping rule applies): shaded, also when the whole trip is above it
+        if (hi > 3000) drawRect(Color(0xFFFFF6E6), Offset(left, top - 10f), androidx.compose.ui.geometry.Size(size.width - left - 16f, Y(maxOf(3000, lo.toInt())) - top + 10f))
+        if (3000 > lo && 3000 < hi) drawLine(Color(0xFFF0C37A), Offset(left, Y(3000)), Offset(size.width - 16f, Y(3000)), 2f, pathEffect = androidx.compose.ui.graphics.PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))
+        var g = lo.toInt(); while (g <= hi.toInt()) { drawLine(Color(0xFFE8EDF3), Offset(left, Y(g)), Offset(size.width - 16f, Y(g)), 2f)
+            drawContext.canvas.nativeCanvas.drawText("${g / 1000}k", left - 8f, Y(g) + 8f, lbl); g += 1000 }
+        val path = Path(); var first = true; var fx = 0f; var lx = 0f
+        alts.forEachIndexed { i, a -> if (a > 0 && (i == 0 || !p.days[i - 1].visit)) { if (first) { path.moveTo(X(i), Y(a)); fx = X(i) } else path.lineTo(X(i), Y(a)); lx = X(i); first = false } }
+        if (!first) drawPath(Path().apply { addPath(path); lineTo(lx, bottom); lineTo(fx, bottom); close() }, Navy.copy(alpha = .07f))
         drawPath(path, Navy, style = Stroke(5f, cap = StrokeCap.Round))
         alts.forEachIndexed { i, a -> val wi = if (i > 0) w[i - 1] else null
             val c = when { i == 0 -> Color(0xFF8A93A8); p.days[i - 1].visit -> Color(0xFF8B6CF0); wi?.lvl == "r" -> R; wi?.lvl == "a" -> A; p.days[i - 1].place.contains("rest", true) -> Cloud; else -> G }
@@ -463,7 +471,10 @@ private fun PlanScreen(app: AtgApp, go: (String) -> Unit) {
             if (a > 0) drawContext.canvas.nativeCanvas.drawText("%.1f".format(a / 1000f), X(i), Y(a) - 22f, android.graphics.Paint().apply { isAntiAlias = true; textSize = 28f; textAlign = android.graphics.Paint.Align.CENTER; isFakeBoldText = true
                 color = (if (wi?.lvl == "r") R else if (wi?.lvl == "a") A else Ink).let { android.graphics.Color.argb(255, (it.red * 255).toInt(), (it.green * 255).toInt(), (it.blue * 255).toInt()) } }) }
     }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 2.dp)) { alts.indices.forEach { i -> T(if (i == 0) "start" else "D$i", 10, FontWeight.Bold, Mut, Modifier.weight(1f), TextAlign.Center) } }
+    // labels under the same x positions as the points
+    androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxWidth().height(14.dp)) { val wpx = constraints.maxWidth.toFloat(); val d = androidx.compose.ui.platform.LocalDensity.current
+        alts.indices.forEach { i -> val x = 48f + (wpx - 48f - 16f) * (if (alts.size > 1) i.toFloat() / (alts.size - 1) else .5f)
+            T(if (i == 0) "start" else "D$i", 10, FontWeight.Bold, Mut, Modifier.offset { androidx.compose.ui.unit.IntOffset((x - with(d) { 18.dp.toPx() }).toInt(), 0) }.width(36.dp), TextAlign.Center) } }
     @OptIn(ExperimentalLayoutApi::class) FlowRow { listOf(G to "OK", A to "watch", R to "breaks a rule", Cloud to "rest day").forEach { (c, l) -> Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(end = 10.dp, top = 4.dp)) { Box(Modifier.size(9.dp).clip(CircleShape).background(c)); Spacer(Modifier.width(4.dp)); Mu(l, 11) } } }
     Mu("above 3,000 m: sleep max +500 m higher per night · numbers = km where you sleep", 11)
 }
@@ -809,4 +820,31 @@ private class PlanMap(val parts: List<MapPart>, val ofm: Boolean)
     return PlanMap(areas.mapIndexed { k, a -> val own = Maps.customs(ctx).firstOrNull { it.id == a.id }
         MapPart(a.id, if (areas.size > 1) "Part ${k + 1} of ${areas.size}" else "This plan's area", own?.let { mb(it.bytes) } ?: "about ${mb(a.estBytes)}", Maps.covered(ctx, a.box), Maps.progress[a.id],
             { Maps.startCustom(ctx, a, toast) }, { Maps.deleteCustom(ctx, a.box) }) }, true)
+}
+
+/** A date, picked with a calendar (like the web's date input), in the app's colours; shown as "30 Nov 2026". */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable private fun DateField(v: String?, label: String, onPick: (String?) -> Unit) {
+    val d = v?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
+    var open by remember { mutableStateOf(false) }
+    Column(Modifier.padding(top = 6.dp)) {
+        T(label, 12.5, FontWeight.ExtraBold, Color(0xFF3B4459), Modifier.padding(start = 2.dp, bottom = 4.dp))
+        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).border(1.5.dp, Line, RoundedCornerShape(12.dp)).background(Color(0xFFF6F8FB)).clickable { open = true }
+            .padding(horizontal = 14.dp, vertical = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+            T(d?.format(java.time.format.DateTimeFormatter.ofPattern("d MMM yyyy", java.util.Locale.ENGLISH)) ?: "dd/mm/yyyy", 15, FontWeight.Bold, if (d != null) Ink else Color(0xFF9AA3B5), Modifier.weight(1f))
+            if (d != null) T("clear", 12, FontWeight.Bold, Mut, Modifier.clip(RoundedCornerShape(6.dp)).clickable { onPick(null) }.padding(horizontal = 6.dp, vertical = 2.dp))
+            Ic("cal", 18, Mut)
+        }
+    }
+    if (open) {
+        val utc = java.time.ZoneOffset.UTC
+        val st = androidx.compose.material3.rememberDatePickerState(initialSelectedDateMillis = (d ?: java.time.LocalDate.now()).atStartOfDay(utc).toInstant().toEpochMilli())
+        val colors = androidx.compose.material3.DatePickerDefaults.colors(containerColor = Color.White, selectedDayContainerColor = Navy, todayDateBorderColor = Navy, todayContentColor = Navy,
+            headlineContentColor = Ink, titleContentColor = Mut, selectedYearContainerColor = Navy, currentYearContentColor = Navy)
+        androidx.compose.material3.DatePickerDialog(onDismissRequest = { open = false }, colors = colors,
+            confirmButton = { T("OK", 14, FontWeight.ExtraBold, Navy, Modifier.clip(RoundedCornerShape(8.dp)).clickable { st.selectedDateMillis?.let { onPick(java.time.Instant.ofEpochMilli(it).atZone(utc).toLocalDate().toString()) }; open = false }.padding(12.dp)) },
+            dismissButton = { T("Cancel", 14, FontWeight.Bold, Mut, Modifier.clip(RoundedCornerShape(8.dp)).clickable { open = false }.padding(12.dp)) }) {
+            androidx.compose.material3.DatePicker(st, colors = colors, showModeToggle = false)
+        }
+    }
 }

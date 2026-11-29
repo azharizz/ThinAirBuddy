@@ -24,7 +24,8 @@ export function PlanChart({ start, days, w, wide }: { start: number; days: PlanD
   const grid = []; for (let a = lo; a <= hi; a += 1000) grid.push(a);
   return <>
     <svg viewBox={`0 0 ${W} ${Hh}`} style={{ width: '100%', height: 'auto', display: 'block' }}>
-      {3000 > lo && 3000 < hi && <><rect x={l} y={t - 6} width={W - l - r} height={Y(3000) - t + 6} fill="#fff6e6" /><line x1={l} x2={W - r} y1={Y(3000)} y2={Y(3000)} stroke="#f0c37a" strokeDasharray="4 3" /></>}
+      {hi > 3000 && <rect x={l} y={t - 6} width={W - l - r} height={Y(Math.max(3000, lo)) - t + 6} fill="#fff6e6" />}
+      {3000 > lo && 3000 < hi && <line x1={l} x2={W - r} y1={Y(3000)} y2={Y(3000)} stroke="#f0c37a" strokeDasharray="4 3" />}
       {grid.map(a => <g key={a}><line x1={l} x2={W - r} y1={Y(a)} y2={Y(a)} stroke="#e8edf3" /><text x={l - 4} y={Y(a) + 3} fontSize={f - 1} textAnchor="end" fill="#8a93a8">{a / 1000}k</text></g>)}
       {seq.length > 0 && <><path d={`${line} L${X(seq[seq.length - 1].i)},${Hh - b} L${X(seq[0].i)},${Hh - b}Z`} fill="#27375a" opacity=".07" /><path d={line} fill="none" stroke="#27375a" strokeWidth="2.2" strokeLinejoin="round" /></>}
       {pts.map((d, i) => {
