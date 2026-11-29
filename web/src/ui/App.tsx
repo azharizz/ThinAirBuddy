@@ -97,7 +97,8 @@ function Web({ tab, children }: { tab: 'plan' | 'follow' | 'eval'; children: Rea
   return <div className="web">
     <div className="wnav"><Mascot size={30} radius={9} /><span className="bn">Thin Air Buddy</span>
       <div className="wtabs">{tab === 'follow' ? <button className="on"><Ic n="eye" s={14} /> Follow the trip</button> : <><button className={tab === 'plan' ? 'on' : ''} onClick={() => go('#/plan')}><Ic n="map" s={14} /> Plan at home</button><button onClick={() => go('#/today')}><Ic n="phone" s={14} /> Phone view</button></>}</div>
-      <div className="r">{isDemo() && <span className="demo-tag">demo</span>}<span className="mut">Altitude sickness checks, even with no signal.</span></div></div>
+      <div className="r">{isDemo() && <span className="demo-tag">demo</span>}<span className="mut">Altitude sickness checks, even with no signal.</span>
+        {tab !== 'follow' && <button className="btn sm ghost" onClick={() => sheet(<Behind />)}><Ic n="code" s={14} /> Where AI ran</button>}</div></div>
     <div className="wscreen">{children}</div><Overlays /></div>;
 }
 
