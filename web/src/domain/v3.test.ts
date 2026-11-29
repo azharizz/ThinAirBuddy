@@ -167,3 +167,14 @@ describe('GPS glitches never enter the track', () => {
     expect(app.get().trail.map(p => p.alt)).toEqual([4410]);
   });
 });
+
+describe('AI plan fill: rest nights come from repeated places, not the model flag', () => {
+  it('Nano output with "rest" on every night keeps the real places (measured 2026-11-30)', () => {
+    const nano = [{ place: 'Lukla', rest: true, altM: null }, { place: 'Phakding', rest: true, altM: null }, { place: 'Namche Bazaar', rest: true, altM: 3440 },
+      { place: 'Namche Bazaar', rest: true, altM: 3440 }, { place: 'Tengboche', rest: true, altM: 3860 }, { place: 'Dingboche', rest: true, altM: 4410 }];
+    expect(daysFromNames(nano, 'ai_device').map(d => d.place)).toEqual(['Lukla', 'Phakding', 'Namche Bazaar', 'Namche Bazaar (rest)', 'Tengboche', 'Dingboche']);
+  });
+  it('an empty or "rest day" place is a rest night', () => {
+    expect(daysFromNames([{ place: 'Namche', rest: false }, { place: 'rest day', rest: true }, { place: '', rest: true }], 'ai_cloud').map(d => d.place)).toEqual(['Namche', 'Namche (rest)', 'Namche (rest)']);
+  });
+});

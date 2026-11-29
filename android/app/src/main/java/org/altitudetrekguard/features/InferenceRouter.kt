@@ -27,7 +27,7 @@ class InferenceRouter(
         // The model is still loading: wait (loading doesn't count), but at most one device timeout; still loading = stuck -> tap form.
         if (isDevice && kotlinx.coroutines.withTimeoutOrNull(rules.deviceMs * 3L) { warming.withLock { } } == null) throw IllegalStateException("on-device model not ready")
         val cloudMs = if (x.image != null) rules.cloudMs * 3 else rules.cloudMs // reading a photo takes longer
-        return try { withTimeout(if (isDevice) rules.deviceMs else cloudMs) { inference.generate(req) } } catch (e: Exception) {
+        return try { withTimeout(if (isDevice) p.deviceMs ?: rules.deviceMs else cloudMs) { inference.generate(req) } } catch (e: Exception) {
             val backup = rules.models.getValue("cloudLite")
             if (!isDevice && primary != backup && e !is TimeoutCancellationException) withTimeout(cloudMs) { inference.generate(req.copy(model = backup)) } else throw e
         }

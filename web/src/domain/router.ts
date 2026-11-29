@@ -5,7 +5,7 @@ export type Mode = 'only_on_device' | 'prefer_on_device' | 'prefer_in_cloud' | '
 export type Action = 'device' | 'device_draft' | 'cloud' | 'no_device' | 'queue' | 'block';
 export type Decision = { action: Action; mode: Mode | null };
 export type RouterCtx = { onDeviceAvailable: boolean; online: boolean };
-export type TaskPolicy = { sensitive: boolean; cloudOnly: boolean; schema: string; model: string; deviceAccuracy?: number | null; cloudAccuracy?: number | null; grounding?: string };
+export type TaskPolicy = { sensitive: boolean; cloudOnly: boolean; schema: string; model: string; deviceAccuracy?: number | null; cloudAccuracy?: number | null; grounding?: string; deviceMs?: number };
 
 const d = (action: Action, mode: Mode | null = null): Decision => ({ action, mode });
 

@@ -42,7 +42,8 @@ export function createInferenceRouter(inference: InferencePort, rules: RouterRul
     if (isDevice && warming && !(await Promise.race([warming.then(() => true), new Promise<boolean>(ok => setTimeout(() => ok(false), rules.timeouts.deviceMs * 3))])))
       throw new Timeout();
     const cloudMs = input.image ? rules.timeouts.cloudMs * 3 : rules.timeouts.cloudMs; // reading a photo takes longer
-    try { return await withTimeout(inference.generate(req), isDevice ? rules.timeouts.deviceMs : cloudMs); }
+    // A task may allow a slower device answer (planFill: no health data, not urgent).
+    try { return await withTimeout(inference.generate(req), isDevice ? policy.deviceMs ?? rules.timeouts.deviceMs : cloudMs); }
     catch (e) {
       // Overloaded primary cloud model -> the lite model.
       const backup = rules.models.cloudLite;

@@ -95,8 +95,11 @@ export function daysFromNames(items: { place: string; rest?: boolean; altM?: num
   const out: PlanDay[] = [];
   for (const it of items) {
     const prev = out[out.length - 1];
-    if (it.rest && prev) { out.push({ ...prev, place: `${prev.place.replace(/\s*\(rest\)/i, '')} (rest)`, src }); continue; }
     const name = it.place.trim();
+    // A rest night = the same place as the night before (or no place). The model's own rest flag is not trusted:
+    // Nano marks almost every night "rest", which would copy the first place over and over.
+    const base = (s: string) => s.replace(/\s*\(.*?\)/g, '').trim().toLowerCase();
+    if (prev && (!name || /^rest( day)?$/i.test(name) || base(name) === base(prev.place))) { out.push({ ...prev, place: `${prev.place.replace(/\s*\(rest\)/i, '')} (rest)`, src }); continue; }
     if (!name) continue;
     const g = lookupPlace(name);
     out.push({ place: name.replace(/\b\p{L}/gu, c => c.toUpperCase()), altM: g?.altM ?? (src === 'ai_cloud' && it.altM && it.altM > 0 ? it.altM : null), lat: g?.lat ?? null, lng: g?.lng ?? null, src });

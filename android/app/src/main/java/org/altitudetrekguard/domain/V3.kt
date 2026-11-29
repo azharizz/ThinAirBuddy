@@ -45,9 +45,12 @@ class Routes(json: JsonObject) {
     fun daysFromNames(items: List<Pair<String, Boolean>>, src: String): List<PlanDay> {
         val out = mutableListOf<PlanDay>()
         for ((place, rest) in items) {
-            val prev = out.lastOrNull()
-            if (rest && prev != null) { out += prev.copy(place = prev.place.replace(Regex("\\s*\\(rest\\)", RegexOption.IGNORE_CASE), "") + " (rest)", src = src); continue }
-            val n = place.trim(); if (n.isEmpty()) continue
+            val prev = out.lastOrNull(); val n = place.trim()
+            // A rest night = the same place as the night before (or no place); the model's own rest flag is not trusted
+            // (Nano marks almost every night "rest"). Same rule as web/src/domain/plan.ts.
+            fun base(s: String) = s.replace(Regex("\\s*\\(.*?\\)"), "").trim().lowercase()
+            if (prev != null && (n.isEmpty() || Regex("^rest( day)?$", RegexOption.IGNORE_CASE).matches(n) || base(n) == base(prev.place))) { out += prev.copy(place = prev.place.replace(Regex("\\s*\\(rest\\)", RegexOption.IGNORE_CASE), "") + " (rest)", src = src); continue }
+            if (n.isEmpty()) continue
             val g = lookup(n)
             out += PlanDay(n.split(' ').joinToString(" ") { it.replaceFirstChar(Char::uppercase) }, g?.altM, false, src, g?.lat, g?.lng)
         }

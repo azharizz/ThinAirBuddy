@@ -109,4 +109,9 @@ class V3Test {
         assertNull(decodePlan("TAB1|P|A|x||Lukla:2860|Camp:9999", 0)); assertNull(decodePlan("hello", 0))
         assertTrue(encodeJoin("t-0123456789abcdef0123", "p3", "Tom Lee", "en", "Dawa", "EBC classic").startsWith("$WEB/#/join/TAB1%7CJ%7Ct-0123456789abcdef0123%7Cp3%7CTom%20Lee"))
     }
+
+    @Test fun restNightsFromRepeatedPlaces() {
+        val nano = listOf("Lukla" to true, "Phakding" to true, "Namche Bazaar" to true, "Namche Bazaar" to true, "Tengboche" to true, "Dingboche" to true)
+        assertEquals(listOf("Lukla", "Phakding", "Namche Bazaar", "Namche Bazaar (rest)", "Tengboche", "Dingboche"), routes.daysFromNames(nano, "ai_device").map { it.place })
+    }
 }

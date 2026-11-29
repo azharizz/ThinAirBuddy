@@ -3,7 +3,7 @@ package org.altitudetrekguard.domain
 // Routing policy (PRODUCT.md §6.3), same as web/src/domain/router.ts. A sensitive task with no on-device model
 // is NOT sent to the cloud ("no_device"): the app falls back to the tap form instead.
 data class TaskPolicy(val sensitive: Boolean, val cloudOnly: Boolean, val schema: String, val model: String,
-                      val deviceAccuracy: Double? = null, val cloudAccuracy: Double? = null, val grounding: String? = null)
+                      val deviceAccuracy: Double? = null, val cloudAccuracy: Double? = null, val grounding: String? = null, val deviceMs: Long? = null)
 data class RouterCtx(val onDeviceAvailable: Boolean, val online: Boolean)
 data class RouteDecision(val action: String, val mode: String?)
 

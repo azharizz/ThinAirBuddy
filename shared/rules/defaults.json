@@ -86,7 +86,8 @@
       "sensitive": false,
       "cloudOnly": false,
       "schema": "planFill",
-      "model": "cloudLite"
+      "model": "cloudLite",
+      "deviceMs": 20000
     },
     "planPhoto": {
       "sensitive": false,

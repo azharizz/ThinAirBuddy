@@ -28,7 +28,7 @@ class Rules(val json: JsonObject) {
     val cloudMs = o("timeouts").i("cloudMs")!!.toLong()
     val accuracyBarPoints = json.i("accuracyBarPoints")!!
     val models = o("models").mapValues { it.value.jsonPrimitive.content }
-    val routerPolicy = o("routerPolicy").mapValues { (_, v) -> v.jsonObject.let { TaskPolicy(it.b("sensitive")!!, it.b("cloudOnly")!!, it.s("schema")!!, it.s("model")!!, it.d("deviceAccuracy"), it.d("cloudAccuracy"), it.s("grounding")) } }
+    val routerPolicy = o("routerPolicy").mapValues { (_, v) -> v.jsonObject.let { TaskPolicy(it.b("sensitive")!!, it.b("cloudOnly")!!, it.s("schema")!!, it.s("model")!!, it.d("deviceAccuracy"), it.d("cloudAccuracy"), it.s("grounding"), it.i("deviceMs")?.toLong()) } }
     val ruleText = o("ruleText").mapValues { it.value.jsonPrimitive.content }
     val redFlagRule = o("redFlagRule").mapValues { it.value.jsonPrimitive.content }
     val negations = json.strings("negations")
