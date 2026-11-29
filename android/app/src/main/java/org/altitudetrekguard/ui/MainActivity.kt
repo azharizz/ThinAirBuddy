@@ -128,7 +128,7 @@ private fun Root(app: AtgApp) {
                 screen.startsWith("result:") -> ResultScreen(trek, screen.removePrefix("result:"), voice, go)
                 screen.startsWith("answer:") -> AnswerScreen(trek, screen.removePrefix("answer:"), go)
                 screen == "plan" -> PlanScreen(app, go)
-                screen == "pair" -> PairScreen(trek)
+                screen == "pair" -> PairScreen(trek, go)
                 screen == "down" -> DownScreen(trek)
                 else -> TodayScreen(trek, go)
             }
@@ -641,11 +641,21 @@ private fun DownScreen(trek: TrekApp) {
 
 // ---------- ⑥ Pair ----------
 @Composable
-private fun PairScreen(trek: TrekApp) {
+private fun PairScreen(trek: TrekApp, go: (String) -> Unit) {
     if (trek.v < 0) return // redraw on every state change
     val s = trek.state; val ctx = LocalContext.current; val scope = rememberCoroutineScope()
     val waiting = s.jobs.count { it.state != "sent" }; val sent = s.jobs.count { it.state == "sent" }
-    val follow = "https://thinairbuddy.web.app/#/follow/${s.tripId}"
+    val follow = "$WEB/#/follow/${s.tripId}"
+    var paste by remember { mutableStateOf("") }; var msg by remember { mutableStateOf("") }
+    var scanning by remember { mutableStateOf(false) }; var joinFor by remember { mutableStateOf<Person?>(null) }
+    fun use(raw: String) { scanning = false; scope.launch {
+        val plan = decodePlan(raw, trek.now())
+        msg = when {
+            plan != null -> { trek.setPlan(plan); go("plan"); "Plan received from the website." }
+            raw.trim().startsWith("TAB1|R|") -> receiveResult(trek, raw.trim())
+            raw.contains("#/join/") -> "That is a join code: open it on the trekker's own phone."
+            raw.contains("#/follow/") -> "That is a follow link: family open it in a browser."
+            else -> "Not a Thin Air Buddy code (result or plan)." } } }
     CardBox { Hd("link", "pair", "How it connects", "no account, no internet needed on the trail")
         Row(Modifier.fillMaxWidth().padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             @Composable fun Node(icon: String, kind: String, t: String, sub: String, m: Modifier) = Column(m, horizontalAlignment = Alignment.CenterHorizontally) { Tile(icon, kind); T(t, 11.5, FontWeight.ExtraBold, align = TextAlign.Center); Mu(sub, 10.5) }
@@ -657,17 +667,29 @@ private fun PairScreen(trek: TrekApp) {
     Section("Your group · ${s.people.size}")
     s.people.forEachIndexed { i, p -> val c = trek.latest(p.id)
         Row(Modifier.fillMaxWidth().padding(bottom = 7.dp).shadow(2.dp, RoundedCornerShape(16.dp)).clip(RoundedCornerShape(16.dp)).background(Color.White).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Avatar(p, c?.verdict, 36.dp, i); Spacer(Modifier.width(10.dp)); Column(Modifier.weight(1f)) { T(p.name, 14.5, FontWeight.ExtraBold); Mu("${when (p.device) { "this" -> "this phone · leader"; "companion" -> if (p.paired) "own phone · paired" else "own phone · not paired"; else -> "no phone · you check them" }} · ${c?.let { "${if (it.by == "companion") "self-check" else "last check"} ${hhmm(it.at)} · ${it.scoreText()}" } ?: "no check yet"}") } } }
+            Avatar(p, c?.verdict, 36.dp, i); Spacer(Modifier.width(10.dp)); Column(Modifier.weight(1f)) { T(p.name, 14.5, FontWeight.ExtraBold); Mu("${when (p.device) { "this" -> "this phone · leader"; "companion" -> if (p.paired) "own phone · paired" else "own phone · not paired"; else -> "no phone · you check them" }} · ${c?.let { "${if (it.by == "companion") "self-check" else "last check"} ${hhmm(it.at)} · ${it.scoreText()}" } ?: "no check yet"}") }
+            if (p.device == "companion") { Spacer(Modifier.width(6.dp)); if (p.paired) SmallBtn("Scan result", ghost = true, icon = "qr") { scanning = true } else SmallBtn("Pair", icon = "qr") { joinFor = p } } } }
     if (s.people.isEmpty()) CardBox(flat = true) { Row(verticalAlignment = Alignment.CenterVertically) { Tile("users", "mute"); Spacer(Modifier.width(9.dp)); Mu("Add the people with you in Plan.", 12.5) } }
-    var paste by remember { mutableStateOf("") }; var msg by remember { mutableStateOf("") }
     Section("Following on the web · ${s.followerLangs.size}")
     CardBox { Hd("eye", "pair", "Follow this trip", "family or agency scan once · read-only website")
         Image(qrBitmap(follow).asImageBitmap(), "follow QR", Modifier.size(200.dp).align(Alignment.CenterHorizontally))
         Mu(follow, 11); BtnRow { SmallBtn("Share the link", icon = "send") { ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, follow), "Follow link")) } } }
-    CardBox { Hd("qr", "sig", "Receive a self-check", "a companion phone shows a TAB1|R|… code")
-        Area(paste, "paste or type the code", 1) { paste = it }
-        BtnRow { SmallBtn("Use this code", icon = "ok", enabled = paste.isNotBlank()) { scope.launch { msg = receiveResult(trek, paste.trim()); paste = "" } } }
+    CardBox { Hd("camera", "sig", "Scan a code", "a plan from the website, or an own phone's self-check")
+        if (scanning) { Mu("Hold the QR inside the frame. Works offline.", 12)
+            QrCamera(Modifier.fillMaxWidth().aspectRatio(1f).padding(vertical = 8.dp).clip(RoundedCornerShape(14.dp)), { scanning = false; msg = "Camera not available: paste the code instead." }) { use(it) }
+            BtnRow { SmallBtn("Stop the camera", ghost = true) { scanning = false } } }
+        else BtnRow { SmallBtn("Scan with the camera", icon = "camera") { msg = ""; scanning = true } }
+        Area(paste, "or paste the code: TAB1|P|… or TAB1|R|…", 1) { paste = it }
+        BtnRow { SmallBtn("Use this code", ghost = true, icon = "ok", enabled = paste.isNotBlank()) { use(paste); paste = "" } }
         if (msg.isNotEmpty()) Note(msg, "c") }
+    joinFor?.let { p -> val leader = s.people.firstOrNull { it.device == "this" }?.name?.substringBefore(' ') ?: "the guide"
+        val code = encodeJoin(s.tripId, p.id, p.name.substringBefore(' '), p.lang, leader, s.plan?.route ?: "own plan")
+        androidx.compose.ui.window.Dialog(onDismissRequest = { joinFor = null }) {
+            Column(Modifier.clip(RoundedCornerShape(20.dp)).background(Color.White).padding(14.dp)) {
+                T("${p.name.substringBefore(' ')}'s phone joins", 17, FontWeight.ExtraBold); Mu("They scan this with their camera. Works offline. They see only themselves and the plan.", 12)
+                Image(qrBitmap(code).asImageBitmap(), "join QR", Modifier.size(230.dp).padding(vertical = 10.dp).align(Alignment.CenterHorizontally))
+                Btn("They scanned it", icon = "ok") { trek.replace { st -> st.copy(people = st.people.map { if (it.id == p.id) it.copy(paired = true) else it }) }; msg = "${p.name.substringBefore(' ')} is paired. Their self-check reaches you by QR."; joinFor = null }
+                Btn("Cancel", Soft, fg = Ink) { joinFor = null } } } }
     CardBox { Row(verticalAlignment = Alignment.CenterVertically) { Checkbox(s.shareNames, { trek.setShareNames(it) }); Column { T("Show first names to followers", 14, FontWeight.ExtraBold); Mu("Off: followers see person codes (P1, P2…).") } }
         Mu("Followers see scores, last position, evacuation requests. Never medicines, people's own words or the GPS trail.", 12, Modifier.padding(top = 4.dp)) }
 }

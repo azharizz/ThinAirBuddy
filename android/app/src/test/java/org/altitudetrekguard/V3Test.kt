@@ -98,4 +98,15 @@ class V3Test {
         assertTrue(b.size > 1); b.forEach { assertTrue(it.tiles <= 3000); assertTrue(it.maxZ >= 12) }
         assertEquals(null, OfflineMap.fitZoom(OfflineMap.Box(70.0, 20.0, 90.0, 40.0)))
     }
+
+    @Test fun planQrMatchesWeb() {
+        val web = "TAB1|P|A|EBC classic|2026-11-23|Lukla:2860|Phakding:2610;Namche Bazaar (rest):3440:v;Camp:"
+        val p = decodePlan(web, 5)!!
+        assertEquals("Lukla", p.startPlace); assertEquals(2860, p.startAltM); assertEquals("2026-11-23", p.startDate)
+        assertEquals(listOf(2610, 3440, null), p.days.map { it.altM }); assertTrue(p.days[1].visit)
+        assertEquals(web, encodePlan(p))
+        val r = routes.plan("EBC classic", 0); assertEquals(r.days.map { it.altM }, decodePlan(encodePlan(r), 0)!!.days.map { it.altM })
+        assertNull(decodePlan("TAB1|P|A|x||Lukla:2860|Camp:9999", 0)); assertNull(decodePlan("hello", 0))
+        assertTrue(encodeJoin("t-0123456789abcdef0123", "p3", "Tom Lee", "en", "Dawa", "EBC classic").startsWith("$WEB/#/join/TAB1%7CJ%7Ct-0123456789abcdef0123%7Cp3%7CTom%20Lee"))
+    }
 }
