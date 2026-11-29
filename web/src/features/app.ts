@@ -13,7 +13,7 @@ import type { Adapters, GeoHit } from '../ports';
 import { analyzeWords, finishCheck, type CheckOutcome, type Source, type WordsResult } from './check';
 import { createInferenceRouter, type RunLog } from './inferenceRouter';
 import { flush, type Answer, type Job } from './outbox';
-import { fetchNightLows, type Weather } from './weather';
+import { NOW_FRESH_MS, REFRESH_MS, STALE_MS, fetchForecast, mergeForecast, nightAt, placesKey, type Night, type Weather } from './weather';
 
 export type Device = 'this' | 'companion' | 'none';
 export type Person = { id: string; code: string; name: string; age: number | null; lang: Lang; meds: string; notes: string; device: Device; paired: boolean; nextCheckAt: number | null };
@@ -324,7 +324,7 @@ export function createApp(adapters: Adapters, rules: Rules = defaults, prompts?:
   const setFlow = (flowLpm: number | null) => set(s => ({ ...s, oxygen: { ...s.oxygen, flowLpm } }));
   function startCylinder(i: number) {
     const c = state.oxygen.cylinders[i]; if (!c) return;
-    set(s => ({ ...s, oxygen: { ...s.oxygen, inUse: i, since: now(), reads: [...s.oxygen.reads, { cyl: i, at: now(), gaugeBar: c.startBar, tempC: tempNow() ?? 15 }] } }));
+    set(s => ({ ...s, oxygen: { ...s.oxygen, inUse: i, since: now(), reads: [...s.oxygen.reads, { cyl: i, at: now(), gaugeBar: c.startBar, tempC: tempCurrent() ?? 15 }] } }));
     addEvent({ type: 'oxygen', detail: `Cylinder ${i + 1} started${state.oxygen.flowLpm ? ` at ${state.oxygen.flowLpm} L/min (as set by the guide)` : ''}`, source: 'code' });
   }
   const logGauge = (r: Omit<GaugeRead, 'cyl' | 'at'>) => state.oxygen.inUse != null && set(s => ({ ...s, oxygen: { ...s.oxygen, reads: [...s.oxygen.reads, { ...r, cyl: s.oxygen.inUse!, at: now() }] } }));
@@ -402,7 +402,7 @@ export function createApp(adapters: Adapters, rules: Rules = defaults, prompts?:
     if (busy) return; busy = true;
     try {
       const pos = usablePos();
-      if (now() - lastBeat > 5 * MIN && (lastBeat = now())) await safePut(`trips/${state.tripId}`, { lastSeen: { at: now(), place: placeHere(), altM: altNow(), lat: pos?.lat ?? null, lng: pos?.lng ?? null },
+      if (now() - lastBeat > 5 * MIN && (lastBeat = now())) await safePut(`trips/${state.tripId}`, { lastSeen: { at: now(), place: placeHere(), altM: altNow(), lat: pos?.lat ?? null, lng: pos?.lng ?? null, lowC: tempNow(), lowAt: state.weather?.savedAt ?? null },
         oxygen: state.oxygen.inUse != null ? { inUse: true, minutesLeft: Math.round(oxy()?.totalMin ?? 0), at: now() } : null,
         descent: state.descent ? { personCode: state.people.find(p => p.id === state.descent!.personId)?.code, startedAt: state.descent.startedAt, targetAltM: state.descent.targetAltM, targetName: state.descent.targetName } : null });
       await refreshWeather();
@@ -430,13 +430,21 @@ export function createApp(adapters: Adapters, rules: Rules = defaults, prompts?:
       set(s => ({ ...s, followers: list.map(f => ({ id: String(f.id), role: (f.role as Follower['role']) ?? 'family', lang: (f.lang as Lang) ?? 'en', at: Number(f.at) || 0 })) }));
     } catch { /* keep the last list */ }
   }
-  async function refreshWeather() {
-    if (state.weather && (state.weather.source === 'sim' || now() - state.weather.savedAt < 6 * H)) return; // simulated cold stays until real time
-    const pts = [...named()];
-    const h = here(); if (h && !pts.length) pts.push({ name: placeHere() ?? 'Here', lat: h.lat, lng: h.lng, altM: altNow() });
-    if (!pts.length) return;
-    const w = await fetchNightLows(pts.slice(0, 12), now());
-    if (w) set(s => ({ ...s, weather: w }));
+  /** Every planned place with a position (+ where we are), deduped: the forecast covers the whole trip, not only tonight. */
+  function weatherPlaces() {
+    const seen = new Set<string>(), pts: { name: string; lat: number; lng: number; altM: number | null }[] = [];
+    for (const p of named()) { const k = p.name.replace(/\s*\(.*\)/, '').toLowerCase(); if (!seen.has(k)) { seen.add(k); pts.push({ ...p, name: p.name.replace(/\s*\(.*\)/, '') }); } }
+    const h = here(), hn = placeHere();
+    if (h && (!hn || !seen.has(hn.toLowerCase()))) pts.push({ name: hn ?? 'Here', lat: h.lat, lng: h.lng, altM: altNow() });
+    return pts.slice(0, 30);
+  }
+  /** On signal: a new forecast every 3 h, and at once when the plan's places change. Simulated cold stays until real time. */
+  async function refreshWeather(force = false) {
+    const w = state.weather, pts = weatherPlaces();
+    if (!pts.length || w?.source === 'sim') return;
+    if (!force && w && now() - w.savedAt < REFRESH_MS && w.key === placesKey(pts)) return;
+    const fresh = await fetchForecast(pts, now());
+    if (fresh) set(s => ({ ...s, weather: mergeForecast(s.weather, fresh) }));
   }
   /** F14: automatic plan re-check on signal (cloud agent + Maps grounding). Suggestions only: Apply needs a tap. */
   async function recheckPlan() {
@@ -512,11 +520,26 @@ export function createApp(adapters: Adapters, rules: Rules = defaults, prompts?:
     if (i != null && state.plan!.days[i].altM == null) { const f = facts(); if (f.arrivedAt && f.curAltM != null) editDay(i, { altM: f.curAltM }, 'gps'); }
     return true;
   }
-  function tempNow(): number | null {
+  const dateOf = (t: number) => new Date(t).toLocaleDateString('en-CA'); // YYYY-MM-DD, local
+  /** Tonight's forecast night where we are (or tonight's planned place), with its earlier value if it changed. */
+  function tonightWx(): (Night & { savedAt: number; stale: boolean; sim: boolean }) | null {
     const w = state.weather; if (!w) return null;
-    const name = placeHere() ?? planToday()?.place;
-    const today = new Date(now()).toLocaleDateString('en-CA'); // YYYY-MM-DD, local
-    return w.nights.find(n => name && n.date >= today && n.place.toLowerCase() === name.replace(/\s*\(.*\)/, '').toLowerCase())?.lowC ?? null;
+    const n = nightAt(w, placeHere() ?? planToday()?.place, dateOf(now()));
+    return n ? { ...n, savedAt: w.savedAt, stale: now() - w.savedAt > STALE_MS, sim: w.source === 'sim' } : null;
+  }
+  /** Tonight's low (°C): cold tips, the giraffe's cold mood. Always the newest forecast. */
+  const tempNow = (): number | null => tonightWx()?.lowC ?? null;
+  /** Temperature now (fresh forecast only), for the oxygen gauge's cold correction; else tonight's low as the cautious side. */
+  function tempCurrent(): number | null {
+    const w = state.weather, name = (placeHere() ?? planToday()?.place)?.replace(/\s*\(.*\)/, '').toLowerCase();
+    const c = w && now() - w.savedAt < NOW_FRESH_MS ? w.now?.find(x => x.place.toLowerCase() === name) : null;
+    return c?.tempC ?? tempNow();
+  }
+  /** The forecast night for a planned day (index) at its date, or null. */
+  function dayWx(i: number): Night | null {
+    const p = state.plan; if (!p?.startDate || !p.days[i]) return null;
+    const d = new Date(p.startDate + 'T12:00:00'); d.setDate(d.getDate() + i);
+    return nightAt(state.weather, p.days[i].place, d.toLocaleDateString('en-CA'));
   }
 
   async function checkDevice() { const d = await adapters.inference.onDeviceStatus(); set(s => ({ ...s, deviceStatus: d })); return d; }
@@ -535,6 +558,7 @@ export function createApp(adapters: Adapters, rules: Rules = defaults, prompts?:
   const replace = (f: (s: State) => State) => set(f);
 
   return {
+    tonightWx, tempCurrent, dayWx, refreshWeather,
     findPlaces, pickPlace, setDayPosition, nearFor,
     get, subscribe, rules, router, adapters, now, isOnline, facts, named, help: () => HELP, checksOf, latest, lastCheck, altNow, planToday, planTodayIndex, placeHere, usablePos, tempNow,
     setPlan, pickRoute, editDay, addRest, delDay, addDay, setStartDate, setStart, fillPlan, applySuggestion, dismissSuggestion,

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { planWarnings } from '../domain/plan';
 import { placeName } from '../domain/track';
 import { dueNow, nextAction, timeline, tomorrow } from '../features/today';
+import { changeText, nightAt } from '../features/weather';
 import { AltProfile, NightsMini, TrackMap } from './charts';
 import { ago, Av, Badge, go, hhmm, hm, Hd, Ic, km, scoreText, Spark, Tile, toast, totals, useApp, useGps } from './kit';
 import { Mascot } from './Mascot';
@@ -13,7 +14,8 @@ import { lookupPlace } from '../domain/plan';
 export function Today({ focus }: { focus?: string }) {
   const [app, s] = useApp();
   const f = app.facts(), nx = nextAction(app), steps = timeline(app), tm = tomorrow(app), due = dueNow(app), ox = app.oxy();
-  const place = app.placeHere(), alt = f.curAltM ?? app.altNow(), t = app.tempNow();
+  const place = app.placeHere(), alt = f.curAltM ?? app.altNow(), t = app.tempNow(), wx = app.tonightWx(), wxChange = changeText(wx);
+  const tmWx = tm.place && s.plan?.startDate ? nightAt(s.weather, tm.place, new Date(app.now() + 86_400_000).toLocaleDateString('en-CA')) : null;
   const sugRef = useRef<HTMLDivElement>(null), gps = useGps(app);
   useEffect(() => { if (focus === 'plan-change') sugRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, [focus]);
   const tile: Record<string, [string, string]> = { morning: ['check', 't-check'], walk: ['nav', 't-gps'], evening: ['users', 't-check'], night: ['moon', 't-night'], tomorrow: ['cal', 't-plan'] };
@@ -46,7 +48,8 @@ export function Today({ focus }: { focus?: string }) {
           : s.trail.length ? 'GPS records your way and the signal along it, with no internet.' : gps.perm === 'denied' ? 'Location is blocked: allow it in the browser\'s site settings. Until then the app uses your plan.' : 'Location is used on this device only. Allow it so the app can learn your sleeping altitude.'}
       </div>
       {!s.trail.length && gps.perm === 'prompt' && <button className="btn sm" style={{ marginTop: 6 }} onClick={gps.ask}><Ic n="pin" s={14} /> Allow location</button>}
-      <div className="chips"><span className="chipx"><Ic n="signal" s={12} w={2.6} /> GPS · no internet</span>{t != null && <span className="chipx"><Ic n="thermo" s={12} w={2.6} /> {t} °C tonight</span>}</div>
+      <div className="chips"><span className="chipx"><Ic n="signal" s={12} w={2.6} /> GPS · no internet</span>{wx && <span className={`chipx ${wx.stale ? 'stale' : ''}`} title={wx.sim ? 'simulated' : `forecast from ${ago(wx.savedAt, app.now())}`}><Ic n="thermo" s={12} w={2.6} /> {wx.lowC} °C tonight{!wx.sim && <span style={{ opacity: .75, fontWeight: 600 }}> · {ago(wx.savedAt, app.now())}</span>}</span>}</div>
+      {wxChange && <div className="wxchg"><Ic n="alert" s={12} w={2.6} /> {wxChange}</div>}
       {nx ? <button className="nextbtn" onClick={() => go(nx.to)}><span className="k2">Next</span>{nx.label}<Ic n="chev" s={18} w={2.6} /></button>
         : <div className="nextbtn done"><Ic n="ok" s={16} w={3} /> {s.people.some(p => p.nextCheckAt) ? `Night re-check at ${hhmm(Math.min(...s.people.filter(p => p.nextCheckAt).map(p => p.nextCheckAt!)))} · the alarm rings by itself` : 'All done for now'}</div>}
     </div>
@@ -63,9 +66,10 @@ export function Today({ focus }: { focus?: string }) {
         {st.id === 'evening' && (st.state !== 'next' || !s.people.length) && <>{s.people.map(person)}
           {!s.people.length && <div className="person" onClick={() => go('#/plan/people')}><span className="tile t-mute"><Ic n="plus" /></span><span className="grow"><b>Add the people with you</b><div className="mut">Names and medicines stay on this phone.</div></span><Ic n="chev" /></div>}</>}
         {st.id === 'night' && t != null && f.arrivedAt && <div className="row" style={{ marginTop: 7, alignItems: 'flex-start' }}>{t <= app.rules.cold.tipBelowC ? <Mascot mood="cold" size={38} title="freezing night" /> : <Tile n="thermo" c="t-wx" sm />}<div className="mut"><b style={{ color: 'var(--ink)' }}>{t} °C tonight</b> · forecast saved {ago(s.weather!.savedAt, app.now())}
+          {wxChange && <><br /><b className="a">{wxChange}.</b></>}{wx?.stale && <><br />The forecast is {ago(wx.savedAt, app.now())} old: nights may be colder. It updates by itself at the next signal.</>}
           {t <= app.rules.cold.tipBelowC && <><br />• Keep phones and the oximeter inside a sleeping bag: phones can switch off below 0 °C.<br />• Keep sick people warm: cold raises lung pressure, a HAPE risk (WMS).</>}</div></div>}
         {st.id === 'tomorrow' && <>
-          <div className="mut">{s.plan ? (tm.place ? <>{tm.place} ({km(tm.altM)} m, your plan){tm.gainM != null && !(nextWarn && nextWarn.lvl !== 'i') && <> · {tm.gainM >= 0 ? '+' : ''}{tm.gainM} m</>}{nextWarn && nextWarn.lvl !== 'i' && <span className={nextWarn.lvl === 'r' ? 'r' : 'a'}> · {nextWarn.msg}</span>}</> : 'End of your plan.')
+          <div className="mut">{s.plan ? (tm.place ? <>{tm.place} ({km(tm.altM)} m, your plan){tm.gainM != null && !(nextWarn && nextWarn.lvl !== 'i') && <> · {tm.gainM >= 0 ? '+' : ''}{tm.gainM} m</>}{tmWx && <> · night {tmWx.lowC} °C{tmWx.prevC != null && <span className="a"> (was {tmWx.prevC})</span>}</>}{nextWarn && nextWarn.lvl !== 'i' && <span className={nextWarn.lvl === 'r' ? 'r' : 'a'}> · {nextWarn.msg}</span>}</> : 'End of your plan.')
             : <><span className="a">No plan yet: the app still works from GPS.</span> <a className="link" onClick={() => go('#/plan')}>Add one</a></>}</div>
           {tm.warn.filter(x => x.includes("don't go higher")).map(w => <div className="warn" key={w} style={{ margin: '7px 0 0' }}><Ic n="alert" s={14} /> <b>{w}</b></div>)}
           {s.suggestion && <div className="info" id="sugg" ref={sugRef} style={{ margin: '7px 0 0' }}><Badge source="cloud" /> <b>Plan check:</b> {s.suggestion.note}

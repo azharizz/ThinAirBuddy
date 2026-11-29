@@ -61,7 +61,7 @@ export function Down() {
       {o.inUse != null && ox && <>
         <div className="row" style={{ margin: '8px 0 4px' }}><div className="grow"><div className="mut">Total left</div><div className="big2">{hm(ox.totalMin)}</div></div></div>
         <div className="row" style={{ gap: 6 }}><input className="f" style={{ width: 90 }} inputMode="numeric" placeholder="gauge bar" value={gauge} onChange={e => setGauge(e.target.value)} /><input className="f" style={{ width: 80 }} inputMode="numeric" placeholder={`°C ${app.tempNow() ?? ''}`} value={temp} onChange={e => setTemp(e.target.value)} />
-          <button className="btn sm ghost" style={{ margin: 0 }} disabled={!(+gauge > 0)} onClick={() => { app.logGauge({ gaugeBar: +gauge, tempC: temp !== '' ? +temp : app.tempNow() ?? 15 }); setGauge(''); }}><Ic n="eye" s={14} /> Log gauge</button></div>
+          <button className="btn sm ghost" style={{ margin: 0 }} disabled={!(+gauge > 0)} onClick={() => { app.logGauge({ gaugeBar: +gauge, tempC: temp !== '' ? +temp : app.tempCurrent() ?? 15 }); setGauge(''); }}><Ic n="eye" s={14} /> Log gauge</button></div>
         <div className="mut" style={{ marginTop: 4 }}>Based on {ox.measured ? <><b>{n}'s own gauge readings</b> ({ox.measured.n}) → really <b>{ox.flowLpm.toFixed(1)} L/min</b></> : <>the set flow ({ox.setLpm} L/min). Log the gauge twice to use the real use.</>}</div>
         {o.reads.length > 1 && <div className="mut" style={{ fontSize: 11 }}>Readings: {o.reads.filter(r => r.cyl === o.inUse).map(r => `${hhmm(r.at)} ${r.gaugeBar} bar${r.tempC !== 15 ? ` (${r.tempC} °C → ${Math.round(to15(r.gaugeBar, r.tempC))})` : ''}`).join(' · ')}. Cold makes the needle read low; compared at 15 °C.</div>}
         <div style={{ marginTop: 6 }}>

@@ -32,6 +32,7 @@ class OpenMeteoGeo : GeoPort {
                 dem.getOrNull(i) ?: r["elevation"]?.jsonPrimitive?.doubleOrNull?.let { Math.round(it).toInt() })
         }
     }
+    override suspend fun forecast(url: String) = getJson(url)
     override suspend fun elevation(pts: List<Pair<Double, Double>>): List<Int?> {
         if (pts.isEmpty()) return emptyList()
         val f = { x: Double -> "%.5f".format(java.util.Locale.US, x) }

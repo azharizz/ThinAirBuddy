@@ -56,7 +56,7 @@ export function Follow({ tripId }: { tripId: string }) {
       {viewer.role === 'agency' && d.report?.status === 'approved' && <span className="chipx" style={{ background: '#00000030', color: '#fff' }}><Ic n="ok" s={12} w={3} /> report approved</span>}</div>}
     {since != null && since > overdueH ? <div className="banner over"><Tile n="clock" c="" /><div><div className="ti">{t.over(Math.round(since))}</div><div className="su">{t.overSub}{exp ? ` ${es ? 'Plan de hoy' : "Today's plan"}: ${exp.place}.` : ''}</div></div></div>
     : !open && <div className={`banner ${since == null || since > 6 ? 'quiet' : 'ok'}`}><Tile n={since == null || since > 6 ? 'moon' : 'ok'} c="" /><div><div className="ti">{since == null ? (es ? 'Esperando la primera actualización' : 'Waiting for the first update') : since > 6 ? t.quiet : t.fine}</div>
-      <div className="su">{last?.at ? <>{t.last} <b>{hm((app.now() - last.at) / 60_000)}</b> {es ? 'atrás' : 'ago'}{last.place ? ` · ${last.place}` : ''}. </> : ''}{t.alert(overdueH)}</div></div></div>}</>;
+      <div className="su">{last?.at ? <>{t.last} <b>{hm((app.now() - last.at) / 60_000)}</b> {es ? 'atrás' : 'ago'}{last.place ? ` · ${last.place}` : ''}{typeof last.lowC === 'number' ? ` · ${es ? 'esta noche' : 'tonight'} ${last.lowC} °C` : ''}. </> : ''}{t.alert(overdueH)}</div></div></div>}</>;
   const codes = [...new Set([...people.map(p => p.code), ...latestBy.keys()])];
   return <>
     <div className="row" style={{ marginBottom: 10 }}><Tile n="mountain" c="t-plan" /><div><h2 style={{ margin: 0 }}>{d.trip?.routeName === 'Own plan' && es ? 'Plan propio' : d.trip?.routeName ?? (es ? 'Viaje' : 'Trip')}{d.trip?.groupCode ? ` · ${d.trip.groupCode}` : ''}</h2>

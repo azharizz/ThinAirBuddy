@@ -26,4 +26,6 @@ data class GeoHit(val name: String, val region: String, val lat: Double, val lng
 interface GeoPort {
     suspend fun search(q: String, lang: String): List<GeoHit>
     suspend fun elevation(pts: List<Pair<Double, Double>>): List<Int?>
+    /** Raw Open-Meteo forecast JSON for these places (parsed by domain/Weather.kt). */
+    suspend fun forecast(url: String): kotlinx.serialization.json.JsonElement
 }

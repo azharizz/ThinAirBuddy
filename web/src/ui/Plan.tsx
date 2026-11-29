@@ -7,6 +7,7 @@ import { encodePlan } from '../features/pairing';
 import { MapGuard, PlanChart } from './charts';
 import type { GeoHit } from '../ports';
 import { haversineM } from '../domain/engine';
+import { lastForecastDate } from '../features/weather';
 import { Av, Badge, go, Hd, Ic, Qr, sheet, toast, useApp, useGps, useSpeech } from './kit';
 import { areaFor, deleteArea, downloadArea, isSaved, mapSource, onMapsChange } from '../features/maps';
 
@@ -56,7 +57,7 @@ export function Plan({ wide, focus }: { wide?: boolean; focus?: string }) {
       <tr><td className="mut">D{i + 1}</td>
         <td><PlaceField value={d.place} near={() => app.nearFor(i)} onText={v => app.editDay(i, { place: v })} onPick={h => app.pickPlace(i, h)} aria={`Day ${i + 1} place`} /></td>
         <td><input className={`alt ${d.altM ? '' : 'need'}`} value={d.altM ?? ''} placeholder="m?" inputMode="numeric" onChange={e => app.editDay(i, { altM: parseInt(e.target.value) || null })} aria-label={`Day ${i + 1} sleeping altitude`} /></td>
-        <td><button className="pinb" title={d.lat != null ? 'Has a map position: arrival and weather work for this place. Tap to change it.' : 'No map position: arrival is detected by time only, no weather. Tap to pick it on the map.'} style={{ color: d.lat != null ? 'var(--g-ink)' : '#8a93a6' }} onClick={() => pickOnMap(app, i)}><Ic n="pin" s={13} w={2.4} />{d.lat == null && <span>pick</span>}</button>{src(d)}</td>
+        <td><DayWx i={i} /><button className="pinb" title={d.lat != null ? 'Has a map position: arrival and weather work for this place. Tap to change it.' : 'No map position: arrival is detected by time only, no weather. Tap to pick it on the map.'} style={{ color: d.lat != null ? 'var(--g-ink)' : '#8a93a6' }} onClick={() => pickOnMap(app, i)}><Ic n="pin" s={13} w={2.4} />{d.lat == null && <span>pick</span>}</button>{src(d)}</td>
         <td><button className="x" title="add a rest day after this day" onClick={() => app.addRest(i)}><Ic n="plus" s={11} w={3} />rest</button><button className="x" title="remove this day" onClick={() => app.delDay(i)}><Ic n="x" s={12} w={2.6} /></button></td></tr>
       {w[i] && <tr><td /><td colSpan={4} className={`wtxt ${w[i]!.lvl === 'r' ? 'r' : w[i]!.lvl === 'i' ? 'mut' : 'a'}`}><Ic n={w[i]!.lvl === 'r' ? 'stop' : w[i]!.lvl === 'i' ? 'cable' : 'alert'} s={12} w={2.4} /> {w[i]!.msg}</td></tr>}
     </FragmentRow>)}</tbody></table>
@@ -209,4 +210,17 @@ function PlaceField({ value, onText, onPick, near, aria, className, placeholder 
           <b>{h.name}</b>{h.altM != null ? ` · ${h.altM.toLocaleString('en')} m` : ''}<div className="mut" style={{ fontSize: 11.5 }}>{h.region}{from ? ` · ${Math.round(haversineM(h, from) / 1000).toLocaleString('en')} km from the trip` : ''}</div></button>)}
       <div className="plf-src">Places: GeoNames via Open-Meteo · altitude from the elevation grid</div></div>}
   </span>;
+}
+
+/** A planned night's forecast low (Open-Meteo, 16 days ahead), its change since the earlier forecast, or when it will come. */
+function DayWx({ i }: { i: number }) {
+  const [app, s] = useApp();
+  const p = s.plan; if (!p?.startDate || !p.days[i] || p.days[i].lat == null) return null;
+  const n = app.dayWx(i);
+  if (n) return <span className={`dwx ${n.prevC != null ? (n.lowC < n.prevC ? 'cold' : 'warm') : ''}`} title={n.prevC != null ? `earlier forecast ${n.prevC} °C` : 'night low, forecast'}>{n.lowC}°{n.prevC != null && (n.lowC < n.prevC ? '↓' : '↑')}</span>;
+  const d = new Date(p.startDate + 'T12:00:00'); d.setDate(d.getDate() + i);
+  const last = lastForecastDate(s.weather), date = d.toLocaleDateString('en-CA');
+  if (!last || date <= last || date < new Date(app.now()).toLocaleDateString('en-CA')) return null;
+  const from = new Date(d); from.setDate(from.getDate() - 15);
+  return <span className="dwx later" title="night low forecast comes 16 days ahead">from {from.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>;
 }

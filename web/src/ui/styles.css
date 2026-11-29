@@ -384,3 +384,8 @@
   .plf-list button{display:block;width:100%;text-align:left;background:none;border:0;border-radius:8px;padding:7px 8px;font:inherit;font-size:13px;cursor:pointer;color:var(--ink)}
   .plf-list button:hover,.plf-list button:focus{background:#f1f4f9}
   .plf-src{font-size:10px;color:var(--mut);padding:4px 8px 2px}
+
+  .chipx.stale{opacity:.6;filter:grayscale(1)}
+  .wxchg{margin-top:7px;font-size:12px;font-weight:700;color:#ffe08a;display:flex;align-items:center;gap:5px}
+
+  .dwx{display:inline-block;font-size:10.5px;font-weight:800;color:#2d6c99;margin-right:3px;white-space:nowrap} .dwx.cold{color:#1d4fa3} .dwx.warm{color:#a35800} .dwx.later{color:var(--mut);font-weight:600}

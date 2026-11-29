@@ -75,4 +75,17 @@ class V3Test {
         assertEquals(3440, routes.lookup("Namche Bazaar")?.altM) // the bundled list still wins
         routes.forgetLearned(); assertEquals(null, routes.lookup("Huaraz"))
     }
+
+    @Test fun forecastKeepsTheEarlierValueOnABigChange() {
+        fun w(vararg lows: Int, at: Long = 0) = Weather(at, "open-meteo", lows.mapIndexed { k, c -> WxNight("Namche", "2026-12-0${k + 1}", c) })
+        val m = Wx.merge(w(-8, -9, at = 1), w(-13, -10, at = 2))
+        assertEquals(-8, m.nights[0].prevC); assertEquals(null, m.nights[1].prevC)
+        assertEquals("Colder than the earlier forecast: -8 → -13 °C", Wx.changeText(m.nights[0]))
+        assertEquals(-8, Wx.merge(m, w(-12, at = 3)).nights[0].prevC)
+        assertEquals(null, Wx.merge(Weather(0, "sim", listOf(WxNight("Namche", "2026-12-01", 5))), w(-10)).nights[0].prevC)
+        val j = Json.parseToJsonElement("""[{"current":{"temperature_2m":-7.4},"daily":{"time":["2026-12-01","2026-12-02"],"temperature_2m_min":[-9.6,null]}},{"daily":{"time":["2026-12-01"],"temperature_2m_min":[10.2]}}]""")
+        val p = Wx.parse(j, listOf(WxPlace("Namche", 27.8, 86.7, 3440), WxPlace("Huaraz", -9.5, -77.5, 3051)), 5)!!
+        assertEquals(2, p.nights.size); assertEquals(mapOf("Namche" to -7), p.now); assertEquals(-10, Wx.nightAt(p, "Namche (rest)", "2026-12-01")?.lowC)
+        assertEquals(p, Wx.fromJson(Wx.toJson(p)))
+    }
 }

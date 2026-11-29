@@ -221,7 +221,7 @@ class TrekApp(
     fun setFlow(v: Double?) = set { it.copy(oxygen = it.oxygen.copy(flowLpm = v)) }
     fun setCylinders(c: List<Cylinder>) = set { it.copy(oxygen = it.oxygen.copy(cylinders = c)) }
     fun startCylinder(i: Int) { val c = state.oxygen.cylinders.getOrNull(i) ?: return
-        set { s -> s.copy(oxygen = s.oxygen.copy(inUse = i, since = now(), reads = s.oxygen.reads + GaugeRead(i, now(), c.startBar, 15.0))) }
+        set { s -> s.copy(oxygen = s.oxygen.copy(inUse = i, since = now(), reads = s.oxygen.reads + GaugeRead(i, now(), c.startBar, tempCurrent()?.toDouble() ?: 15.0))) }
         addEvent("oxygen", "Cylinder ${i + 1} started${state.oxygen.flowLpm?.let { " at $it L/min (as set by the guide)" } ?: ""}", "code") }
     fun logGauge(bar: Double, tempC: Double) { val i = state.oxygen.inUse ?: return; set { s -> s.copy(oxygen = s.oxygen.copy(reads = s.oxygen.reads + GaugeRead(i, now(), bar, tempC))) } }
     fun addEvent(type: String, detail: String, source: String, at: Long = now()) {
@@ -276,12 +276,40 @@ class TrekApp(
     private suspend fun safePut(path: String, data: Map<String, Any?>) = runCatching { adapters.sync.put(path, data + ("updatedAt" to now())) }.isSuccess
     private suspend fun afterSync() {
         if (now() - lastBeat > 5 * 60_000) { lastBeat = now(); val p = usablePos()
-            safePut("trips/${state.tripId}", mapOf("lastSeen" to mapOf("at" to now(), "place" to placeHere(), "altM" to altNow(), "lat" to p?.lat, "lng" to p?.lng),
+            safePut("trips/${state.tripId}", mapOf("lastSeen" to mapOf("at" to now(), "place" to placeHere(), "altM" to altNow(), "lat" to p?.lat, "lng" to p?.lng, "lowC" to tempNow(), "lowAt" to state.weather?.savedAt),
                 "oxygen" to (if (state.oxygen.inUse != null) mapOf("inUse" to true, "minutesLeft" to (oxy()?.totalMin?.toInt() ?: 0), "at" to now()) else null),
                 "descent" to state.descent?.let { d -> mapOf("personCode" to state.people.firstOrNull { it.id == d.personId }?.code, "startedAt" to d.startedAt, "targetAltM" to d.targetAltM, "targetName" to d.targetName) })) }
         runCatching { adapters.sync.list("trips/${state.tripId}/followers") }.getOrNull()?.let { l -> set { s -> s.copy(followerLangs = l.mapNotNull { it["lang"] as? String }.distinct()) } }
-        recheckPlan(); writeSummaries(); writeReviews(); draftReport()
+        refreshWeather(); recheckPlan(); writeSummaries(); writeReviews(); draftReport()
     }
+    // ---------- weather: a live forecast for every planned place ----------
+    private fun weatherPlaces(): List<WxPlace> {
+        val seen = mutableSetOf<String>(); val out = mutableListOf<WxPlace>()
+        named().forEach { (n, g) -> if (seen.add(n.lowercase()) && g.lat != null && g.lng != null) out += WxPlace(n, g.lat, g.lng, g.altM) }
+        val h = pos; val hn = placeHere()
+        if (h != null && (hn == null || hn.lowercase() !in seen)) out += WxPlace(hn ?: "Here", h.lat, h.lng, altNow())
+        return out.take(30)
+    }
+    /** On signal: a new forecast every 3 h, and at once when the plan's places change. A simulated forecast stays. */
+    suspend fun refreshWeather(force: Boolean = false) {
+        val geo = adapters.geo ?: return; val pts = weatherPlaces(); val w = state.weather
+        if (pts.isEmpty() || w?.source == "sim") return
+        if (!force && w != null && now() - w.savedAt < Wx.REFRESH_MS && w.key == Wx.key(pts)) return
+        val fresh = runCatching { Wx.parse(geo.forecast(Wx.url(pts)), pts, now()) }.getOrNull() ?: return
+        set { it.copy(weather = Wx.merge(it.weather, fresh)) }
+    }
+    private fun dateOf(t: Long) = java.time.Instant.ofEpochMilli(t).atZone(java.time.ZoneId.systemDefault()).toLocalDate().toString()
+    /** Tonight's forecast where we are (or tonight's planned place). */
+    fun tonightWx(): WxNight? = Wx.nightAt(state.weather, placeHere() ?: planToday()?.place, dateOf(now()))
+    fun wxStale() = state.weather?.let { now() - it.savedAt > Wx.STALE_MS } == true
+    /** Tonight's low: cold tips and the giraffe's cold mood. Always the newest forecast. */
+    fun tempNow(): Int? = tonightWx()?.lowC
+    /** Temperature now (fresh forecast only) for the oxygen gauge's cold correction; else tonight's low, the cautious side. */
+    fun tempCurrent(): Int? { val w = state.weather; val n = (placeHere() ?: planToday()?.place)?.replace(Regex("\\s*\\(.*\\)"), "")?.lowercase()
+        return (if (w != null && now() - w.savedAt < Wx.NOW_FRESH_MS) w.now.entries.firstOrNull { it.key.lowercase() == n }?.value else null) ?: tempNow() }
+    /** The forecast night for a planned day (index) at its date. */
+    fun dayWx(i: Int): WxNight? { val p = state.plan ?: return null; val sd = p.startDate ?: return null; val d = p.days.getOrNull(i) ?: return null
+        return Wx.nightAt(state.weather, d.place, runCatching { java.time.LocalDate.parse(sd).plusDays(i.toLong()).toString() }.getOrNull() ?: return null) }
     fun queueTrip() {
         val p = state.plan; val s = state
         val expected = p?.startDate?.let { sd -> p.days.mapIndexed { i, d -> mapOf("day" to i, "date" to java.time.LocalDate.parse(sd).plusDays(i.toLong()).toString(), "place" to d.place, "altM" to d.altM) } } ?: emptyList()

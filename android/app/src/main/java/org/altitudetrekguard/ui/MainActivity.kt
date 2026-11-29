@@ -192,7 +192,10 @@ private fun TodayScreen(trek: TrekApp, go: (String) -> Unit) {
         }
         T(if (f.gainTodayM != null && f.arrivedAt != null) "Tonight you sleep ${if (f.gainTodayM >= 0) "${f.gainTodayM} m higher" else "${-f.gainTodayM} m lower"} than last night${if (f.gainTodayM > trek.rules.maxSleepGainM && (f.curAltM ?: 0) > trek.rules.ruleAboveM) " (rule: max ${trek.rules.maxSleepGainM} m)." else "."}"
             else if (s.trail.isNotEmpty()) "GPS records your way and the signal along it, with no internet." else "Location is used on this device only. Allow it so the app can learn your sleeping altitude.", 12, c = Color(0xFFDBE6F5), m = Modifier.padding(top = 2.dp))
-        BtnRow { Chip("GPS · no internet", "signal", "hero") }
+        val wx = trek.tonightWx(); val wxSim = s.weather?.source == "sim"
+        BtnRow { Chip("GPS · no internet", "signal", "hero")
+            if (wx != null) Chip("${wx.lowC} °C tonight" + (if (!wxSim) " · ${agoText(trek.now() - s.weather!!.savedAt)}" else ""), "thermo", if (trek.wxStale()) "" else "hero") }
+        Wx.changeText(wx)?.let { T(it, 12, FontWeight.Bold, Color(0xFFFFE08A), Modifier.padding(top = 6.dp)) }
         if (nx != null) Row(Modifier.padding(top = 12.dp).fillMaxWidth().shadow(6.dp, RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp)).background(Color.White).clickable { go(nx.to) }.padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
             T("NEXT", 10, FontWeight.Black, Color.White, Modifier.clip(RoundedCornerShape(50)).background(Hat).padding(horizontal = 7.dp, vertical = 2.dp)); Spacer(Modifier.width(8.dp))
             T(nx.label, 15, FontWeight.Black, Navy, Modifier.weight(1f)); Ic("chev", 18, Navy, 2.6f) }
@@ -218,6 +221,11 @@ private fun TodayScreen(trek: TrekApp, go: (String) -> Unit) {
                     if (now) { T("NOW", 10, FontWeight.Black, Color.White, Modifier.clip(RoundedCornerShape(50)).background(Cloud).padding(horizontal = 7.dp, vertical = 2.dp)); Spacer(Modifier.width(6.dp)) }
                     T(st.title, 14.5, FontWeight.ExtraBold, if (st.state == "done") Mut else Ink) }
                 if (st.sub.isNotEmpty()) Mu(st.sub)
+                if (st.id == "night" && f.arrivedAt != null) trek.tonightWx()?.let { n -> val cold = n.lowC <= trek.rules.coldTipBelowC
+                    Row(Modifier.padding(top = 7.dp), verticalAlignment = Alignment.Top) { if (cold) Mascot("cold", 38.dp) else Tile("thermo", "wx"); Spacer(Modifier.width(8.dp))
+                        Column { T("${n.lowC} °C tonight", 12.5, FontWeight.ExtraBold); Mu("forecast from ${agoText(trek.now() - s.weather!!.savedAt)}" + (Wx.changeText(n)?.let { " · $it." } ?: ""), 12)
+                            if (trek.wxStale()) Mu("The forecast is old: nights may be colder. It updates by itself at the next signal.", 12)
+                            if (cold) { Mu("• Keep phones and the oximeter inside a sleeping bag: phones can switch off below 0 °C.", 12); Mu("• Keep sick people warm: cold raises lung pressure, a HAPE risk (WMS).", 12) } } } }
                 if (st.id == "evening" && (st.state != "next" || s.people.isEmpty())) {
                     s.people.forEachIndexed { i, p -> val c = trek.latest(p.id); val d = due.firstOrNull { it.person?.id == p.id }
                         PersonRow(p, i, c?.verdict, { go("check:${p.id}") }) {
@@ -246,7 +254,8 @@ private fun TodayScreen(trek: TrekApp, go: (String) -> Unit) {
     val s = trek.state; val i = trek.planTodayIndex(); val p = s.plan
     if (p == null) { Row { T("No plan yet: the app still works from GPS. ", 12, c = AInk); T("Add one", 12, FontWeight.Bold, CloudInk, Modifier.clickable { go("plan") }) }; return }
     val next = p.days.getOrNull((i ?: -1) + 1); val w = planWarnings(p.days, p.startAltM, trek.rules).getOrNull((i ?: -1) + 1)
-    if (next == null) Mu("End of your plan.") else Text(buildString { append("${next.place} (${km(next.altM)} m, your plan)") }, color = Mut, fontSize = 12.sp, lineHeight = 17.sp)
+    val nwx = next?.let { Wx.nightAt(s.weather, it.place, java.time.LocalDate.now(java.time.ZoneId.systemDefault()).plusDays(1).toString()) }
+    if (next == null) Mu("End of your plan.") else Text(buildString { append("${next.place} (${km(next.altM)} m, your plan)"); nwx?.let { append(" · night ${it.lowC} °C"); it.prevC?.let { p -> append(" (was $p)") } } }, color = Mut, fontSize = 12.sp, lineHeight = 17.sp)
     w?.takeIf { x -> x.lvl != "i" }?.let { x -> T(x.msg, 12, c = if (x.lvl == "r") RInk else AInk) }
     val notOk = s.people.filter { trek.latest(it.id)?.let { c -> c.verdict != "ok" && c.at > trek.now() - 86_400_000 } == true }
     if (notOk.isNotEmpty() && next?.altM != null && (trek.altNow() ?: 0) < next.altM) Note("${notOk.joinToString { it.name }}: don't go higher tomorrow (WMS).", "a", "alert")
@@ -358,6 +367,7 @@ private fun PlanScreen(app: AtgApp, go: (String) -> Unit) {
             Small(d.place, "place", Modifier.weight(1f)) { search.type(it); trek.editDay(i, d.copy(place = it)) }; Spacer(Modifier.width(4.dp))
             Small(d.altM?.toString() ?: "", "m?", Modifier.width(64.dp), need = d.altM == null, end = true) { trek.editDay(i, d.copy(altM = it.toIntOrNull())) }
             Spacer(Modifier.width(4.dp)); Badge(when (d.src) { "ai_device" -> "device"; "ai_cloud" -> "cloud"; "route", "lookup", "map", "gps" -> d.src; else -> "manual" }, short = true)
+            trek.dayWx(i)?.let { n -> T("${n.lowC}°" + (n.prevC?.let { p -> if (n.lowC < p) "↓" else "↑" } ?: ""), 10.5, FontWeight.ExtraBold, if (n.prevC != null && n.lowC < n.prevC) Color(0xFF1D4FA3) else Color(0xFF2D6C99), Modifier.padding(start = 3.dp)) }
             Ic("pin", 16, if (d.lat != null) GInk else Color(0xFF8A93A6), m = Modifier.padding(start = 2.dp).clip(RoundedCornerShape(6.dp)).clickable { pickDay = i }.padding(3.dp))
             Column(horizontalAlignment = Alignment.CenterHorizontally) { T("+rest", 11, FontWeight.ExtraBold, Mut, Modifier.clickable { trek.addRest(i) }.padding(4.dp)); Ic("x", 13, Mut, 2.6f, Modifier.clickable { trek.delDay(i) }.padding(2.dp)) } }
         Matches(search) { trek.pickPlace(i, it) }
@@ -591,7 +601,7 @@ private fun DownScreen(trek: TrekApp) {
         if (s.oxygen.inUse != null && ox != null) {
             T("Total left  ${hm(ox.totalMin)}", 22, FontWeight.Black, m = Modifier.padding(top = 6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) { Field(gauge, "gauge bar", Modifier.width(110.dp)) { gauge = it }; Spacer(Modifier.width(4.dp)); Field(temp, "°C", Modifier.width(80.dp)) { temp = it }
-                SmallBtn("Log gauge", ghost = true, enabled = (gauge.toDoubleOrNull() ?: 0.0) > 0) { trek.logGauge(gauge.toDouble(), temp.toDoubleOrNull() ?: 15.0); gauge = "" } }
+                SmallBtn("Log gauge", ghost = true, enabled = (gauge.toDoubleOrNull() ?: 0.0) > 0) { trek.logGauge(gauge.toDouble(), temp.toDoubleOrNull() ?: trek.tempCurrent()?.toDouble() ?: 15.0); gauge = "" } }
             Mu(ox.measured?.let { "Based on $n's own gauge readings (${it.second}) → really ${"%.1f".format(it.first)} L/min" } ?: "Based on the set flow (${ox.setLpm} L/min). Log the gauge twice to use the real use.")
             if ("short_descent" in ow) Note("May not last the way down: keep going, check the spare.", "r", "alert")
             if ("short_night" in ow) Note("Not enough oxygen for the night at this flow.", "a", "alert")
@@ -778,3 +788,6 @@ private class PlaceSearch { var q by mutableStateOf(""); var hits by mutableStat
         }
     }
 }
+
+/** "2 h ago", "3 days ago": how old a forecast is. */
+private fun agoText(ms: Long): String { val m = ms / 60_000; return when { m < 2 -> "just now"; m < 60 -> "$m min ago"; m < 48 * 60 -> "${m / 60} h ago"; else -> "${m / 1440} days ago" } }
