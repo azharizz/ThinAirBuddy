@@ -13,10 +13,16 @@ import org.altitudetrekguard.ports.*
 
 data class Adapters(val env: String, val inference: InferencePort, val sync: SyncPort, val connectivity: ConnectivityPort)
 
+/** No Firebase config: AI is off. The app never answers for the AI (checks use the tap form, the rules still decide). */
+class NoInference : InferencePort {
+    override suspend fun onDeviceStatus() = "no_api"
+    override suspend fun generate(r: InferenceRequest): InferenceResult = error("AI not connected: add android/app/google-services.json")
+}
+
 /** AdapterFactory: prod (Firebase) or demo (no google-services.json). The only place adapters are built. */
 object AdapterFactory {
     fun create(context: Context, demoPack: JsonObject): Adapters =
-        if (FirebaseApp.getApps(context).isEmpty()) Adapters("demo", FakeInference("available") { DemoReply(demoPack).reply(it) }, MemorySync(), HttpConnectivity())
+        if (FirebaseApp.getApps(context).isEmpty()) Adapters("demo", NoInference(), MemorySync(), HttpConnectivity()) // no config: no AI at all (never canned answers); tap form + rules still work
         else {
             // App Check is required for AI Logic: debug provider in debug builds (register the token), Play Integrity in release.
             Firebase.appCheck.installAppCheckProviderFactory(

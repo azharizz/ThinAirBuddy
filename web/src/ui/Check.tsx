@@ -9,18 +9,13 @@ import type { WordsResult } from '../features/check';
 import { encodeResult } from '../features/pairing';
 import { takeSay } from '../features/sim';
 import { dueNow } from '../features/today';
-import { Av, Badge, go, Hd, hhmm, Ic, simOn, Qr, sheet, Spark, toast, useApp, useSpeech } from './kit';
+import { Av, Badge, go, Hd, hhmm, Ic, Qr, sheet, Spark, toast, totals, useApp, useSpeech } from './kit';
 import { Mascot } from './Mascot';
 
 const KEYS: (keyof Scores)[] = ['headache', 'gi', 'fatigue', 'dizziness'];
 const ICON: Record<keyof Scores, string> = { headache: 'headache', gi: 'nausea', fatigue: 'fatigue', dizziness: 'dizzy' };
 const LBL: Record<keyof Scores, string> = { headache: 'Headache', gi: 'Nausea / vomit', fatigue: 'Fatigue', dizziness: 'Dizziness' };
 const SIGNS: Flag[] = ['confusion', 'drowsy', 'breathless_rest', 'cough_froth', 'blue_lips'];
-/** Synthetic sentences for the demo (badged demo); real use is the mic or the text box. */
-const DEMO_SAYS: Record<'en' | 'es', string[]> = {
-  es: ['Solo cansada, un poco de dolor de cabeza', 'Peor dolor de cabeza, vomité, me siento mareada', '¿Puedo tomar ibuprofeno con mis pastillas de la presión?'],
-  en: ['Feel great, a bit tired from the climb', 'Not great', 'Bad headache and I am really wrecked', "I can't catch my breath even sitting down"],
-};
 
 export function Check({ personId }: { personId: string }) {
   const [app, s] = useApp();
@@ -35,7 +30,7 @@ export function Check({ personId }: { personId: string }) {
   const [breathOpen, setBreathOpen] = useState(false);
   const sp = useSpeech(person?.lang ?? 'en', t => setText(t));
   // Simulator: the person's words arrive as if spoken into the mic; everything after is the normal check.
-  useEffect(() => { const t = takeSay(personId); if (t) { setText(t); void hear(t); } }, [personId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { const take = () => { const t = takeSay(personId); if (t) { setText(t); void hear(t); } }; take(); addEventListener('sim-say', take); return () => removeEventListener('sim-say', take); }, [personId]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!person) { go('#/today'); return null; }
   const lang = person.lang, last = app.lastCheck(person.id), f = app.facts();
   const inPerson = dueNow(app).find(d => d.kind === 'in_person' && d.person?.id === person.id);
@@ -52,22 +47,22 @@ export function Check({ personId }: { personId: string }) {
     setBusy(true); setSaid(t);
     const r = await app.words(person!.id, t, lang);
     setBusy(false); setW(r);
-    if (r.codeFlags.length) { await done(r, ZERO, false); return; } // red flags never wait for AI
+    if (r.codeFlags.length) { await done(r, null, false, t); return; } // red flags never wait for AI
     if (r.needForm) { setX({ ...ZERO }); toast('No on-device AI for these words: tap each symptom (same score, no AI).'); return; }
     setX(r.scores); setFollow(r.followup);
   }
   function tapForm() { setSaid(lang === 'es' ? '(formulario, sin IA)' : '(tap form, no AI)'); setX({ ...ZERO }); setW({ codeFlags: [], scores: null, hints: [], source: 'form', followup: null, needForm: true, needTests: false, calls: 0 }); }
-  async function done(wr: WordsResult, sc: Scores, withTests: boolean) {
+  async function done(wr: WordsResult, sc: Scores | null, withTests: boolean, words = said ?? '') {
     setBusy(true);
     const sp2 = +tests.spo2;
     const t = withTests ? { gait: tests.gait, breathsPerMin: tests.bpm, observed: tests.observed, spo2: sp2 >= 50 && sp2 <= 100 ? sp2 : null } : null;
-    const rec = await app.finish(person!.id, wr, sc, t, said ?? '');
+    const rec = await app.finish(person!.id, wr, sc, t, words);
     go(`#/result/${rec.id}`);
   }
   const top = <>
     <div className="prog">{['Listen', 'Confirm', 'Result'].map((l, i) => <div key={l} className={i < stepI ? 'dn' : i === stepI ? 'on' : ''}>{i + 1} · {l}</div>)}</div>
     <div className="who"><Av p={person} v={app.latest(person.id)?.verdict} s={54} /><div className="grow"><div className="n">{person.name.split(' ')[0]}{person.age ? `, ${person.age}` : ''}</div>
-      <div className="mut"><Ic n="globe" s={12} /> {lang === 'es' ? 'speaks Spanish' : 'English'} · history <Spark totals={app.checksOf(person.id).reverse().map(c => c.total)} /></div></div>
+      <div className="mut"><Ic n="globe" s={12} /> {lang === 'es' ? 'speaks Spanish' : 'English'} · history <Spark totals={totals(app.checksOf(person.id).reverse())} /></div></div>
       <a className="link" onClick={() => go(companion ? '#/me' : '#/today')} aria-label="close"><Ic n="x" s={18} /></a></div>
     {inPerson && <div className="warn"><Ic n="alert" s={14} /> {inPerson.why}</div>}
   </>;
@@ -79,7 +74,6 @@ export function Check({ personId }: { personId: string }) {
     <div className="mut" style={{ textAlign: 'center', marginBottom: 10 }}>{sp.on ? <b style={{ color: 'var(--hat)' }}><i className="rec" /> Listening (on this device)</b> : 'Tap and let them talk. Or type their words.'}</div>
     <textarea className="f" rows={2} value={text} placeholder={lang === 'es' ? 'Sus palabras…' : 'Their words…'} onChange={e => setText(e.target.value)} />
     <button className="btn" disabled={busy || !text.trim()} onClick={() => hear(text)}>{busy ? <span className="spin" /> : <Ic n="chip" s={18} />} Read their words</button>
-    {simOn() && <div style={{ marginTop: 10 }}><div className="mut" style={{ marginBottom: 4 }}>Demo: tap what they say</div>{DEMO_SAYS[lang].map(t => <button key={t} className="say" onClick={() => { setText(t); void hear(t); }}>“{t}”</button>)}</div>}
     <div style={{ textAlign: 'center', marginTop: 6 }}><button className="btn sm ghost" onClick={tapForm}><Ic n="tap" s={14} /> No voice / no Nano? 4-question tap form</button></div>
   </>;
 

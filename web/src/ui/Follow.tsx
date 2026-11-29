@@ -1,6 +1,8 @@
 // W2 FOLLOW (F11, web): read-only page for family and the agency. Shows only what the phone synced: person codes
 // (or first names if allowed), scores, last position, evacuation requests, a cloud summary in the follower's language,
 // the trip review and (agency) the auto-drafted incident record to approve. "Overdue" is computed here, in the browser.
+import * as sim from '../features/sim';
+import { FLAG_LABEL } from '../domain/templates';
 import { useEffect, useState } from 'react';
 import type { Lang } from '../domain/templates';
 import { newId } from '../features/app';
@@ -15,6 +17,9 @@ const T = {
   es: { evac: 'Solicitud de evacuación', over: (h: number) => `Atrasado: sin noticias desde hace ${h} h`, overSub: 'Llama al albergue o activa el procedimiento de búsqueda.', quiet: 'Tranquilo: no hay señal allá arriba (normal)', fine: 'Todo bien en la última actualización',
     last: 'Última actualización', alert: (h: number) => `Alerta solo después de ${h} h.`, summary: 'Resumen', waiting: 'esperando señal', never: 'Nunca se muestran aquí: medicamentos, sus propias palabras ni el recorrido GPS.' },
 };
+
+/** Time of an update; older than today's -> with the weekday, so "11:20" never reads as today. */
+const when = (t: number) => new Date(t).toDateString() === new Date(sim.simNow()).toDateString() ? hhmm(t) : `${new Date(t).toLocaleDateString('en-GB', { weekday: 'short' })} ${hhmm(t)}`;
 
 export function Follow({ tripId }: { tripId: string }) {
   const [app] = useApp();
@@ -45,38 +50,38 @@ export function Follow({ tripId }: { tripId: string }) {
   const evacBy = new Map<string, Doc>(); for (const e of d.evac) if (!evacBy.has(e.personCode)) evacBy.set(e.personCode, e);
   const name = (code: string) => people.find(p => p.code === code)?.name ?? code;
   const exp = (d.trip?.expected as Doc[] | undefined)?.find(x => x.date === new Date().toISOString().slice(0, 10));
-  const banner = open ? <div className="banner evac"><Tile n="alert" c="" /><div className="grow"><div className="ti">{t.evac} · {name(open.personCode)}</div>
-      <div className="su">score {open.total}/12 · {(open.redFlags ?? []).join(', ') || (es ? 'empeorando' : 'getting worse')} · {open.altM ? `${open.altM.toLocaleString('en')} m · ` : ''}{open.place ?? ''} {hhmm(open.createdAt)}</div></div>
+  const banner = <>{open && <div className="banner evac"><Tile n="alert" c="" /><div className="grow"><div className="ti">{t.evac} · {name(open.personCode)}</div>
+      <div className="su">{open.total != null ? `score ${open.total}/12 · ` : ''}{(open.redFlags ?? []).map((f: string) => FLAG_LABEL[f] ?? f).join(', ') || (es ? 'empeorando' : 'getting worse')} · {open.altM ? `${open.altM.toLocaleString('en')} m · ` : ''}{open.place ?? ''} {when(open.createdAt)}</div></div>
       {viewer.role === 'agency' && d.report?.status === 'draft' && <a className="btn sm" style={{ background: '#fff', color: 'var(--r)' }} href="#report" onClick={e => { e.preventDefault(); document.getElementById('report')?.scrollIntoView({ behavior: 'smooth' }); }}><Ic n="file" s={14} /> Review draft report</a>}
-      {viewer.role === 'agency' && d.report?.status === 'approved' && <span className="chipx" style={{ background: '#00000030', color: '#fff' }}><Ic n="ok" s={12} w={3} /> report approved</span>}</div>
-    : since != null && since > overdueH ? <div className="banner over"><Tile n="clock" c="" /><div><div className="ti">{t.over(Math.round(since))}</div><div className="su">{t.overSub}{exp ? ` ${es ? 'Plan de hoy' : "Today's plan"}: ${exp.place}.` : ''}</div></div></div>
-    : <div className={`banner ${since == null || since > 6 ? 'quiet' : 'ok'}`}><Tile n={since == null || since > 6 ? 'moon' : 'ok'} c="" /><div><div className="ti">{since == null ? (es ? 'Esperando la primera actualización' : 'Waiting for the first update') : since > 6 ? t.quiet : t.fine}</div>
-      <div className="su">{last?.at ? <>{t.last} <b>{hm((app.now() - last.at) / 60_000)}</b> {es ? 'atrás' : 'ago'}{last.place ? ` · ${last.place}` : ''}. </> : ''}{t.alert(overdueH)}</div></div></div>;
+      {viewer.role === 'agency' && d.report?.status === 'approved' && <span className="chipx" style={{ background: '#00000030', color: '#fff' }}><Ic n="ok" s={12} w={3} /> report approved</span>}</div>}
+    {since != null && since > overdueH ? <div className="banner over"><Tile n="clock" c="" /><div><div className="ti">{t.over(Math.round(since))}</div><div className="su">{t.overSub}{exp ? ` ${es ? 'Plan de hoy' : "Today's plan"}: ${exp.place}.` : ''}</div></div></div>
+    : !open && <div className={`banner ${since == null || since > 6 ? 'quiet' : 'ok'}`}><Tile n={since == null || since > 6 ? 'moon' : 'ok'} c="" /><div><div className="ti">{since == null ? (es ? 'Esperando la primera actualización' : 'Waiting for the first update') : since > 6 ? t.quiet : t.fine}</div>
+      <div className="su">{last?.at ? <>{t.last} <b>{hm((app.now() - last.at) / 60_000)}</b> {es ? 'atrás' : 'ago'}{last.place ? ` · ${last.place}` : ''}. </> : ''}{t.alert(overdueH)}</div></div></div>}</>;
   const codes = [...new Set([...people.map(p => p.code), ...latestBy.keys()])];
   return <>
     <div className="row" style={{ marginBottom: 10 }}><Tile n="mountain" c="t-plan" /><div><h2 style={{ margin: 0 }}>{d.trip?.routeName ?? (es ? 'Viaje' : 'Trip')}{d.trip?.groupCode ? ` · ${d.trip.groupCode}` : ''}</h2>
-      <div className="mut">{d.trip?.startDate ? `${es ? 'desde' : 'from'} ${d.trip.startDate}` : ''} · {es ? 'actualizado' : 'refreshed'} {d.at ? hhmm(d.at) : '…'}</div></div></div>
+      <div className="mut">{d.trip?.startDate ? `${es ? 'desde' : 'from'} ${d.trip.startDate}` : ''} · {es ? 'actualizado' : 'refreshed'} {d.at ? when(d.at) : '…'}</div></div></div>
     {d.err && <div className="warn">{d.err}</div>}
     {banner}
     <div className="grid2">
       <div><div style={{ display: 'grid', gap: 8, marginBottom: 10 }}>{codes.map(code => { const c = latestBy.get(code), e = evacBy.get(code), v = e?.status === 'open' ? 'go_down' : c?.verdict ?? 'none';
-        return <div className="pcard" key={code}><span className={`av ${v}`} style={{ width: 40, height: 40, background: '#3b5b86', fontSize: 17 }}>{String(name(code))[0]}</span><div className="grow"><b>{name(code)}</b><div className="mut">{c ? `${hhmm(c.time)} · ${c.altM ? `${c.altM.toLocaleString('en')} m` : ''}${c.by === 'companion' ? (es ? ' · autochequeo' : ' · self-check') : ''}` : (es ? 'sin chequeos todavía' : 'no check received yet')}</div></div>
-          {c ? <div className="sc" style={{ color: { go_down: 'var(--r)', no_higher: 'var(--a-ink)', ok: 'var(--g-ink)', none: 'var(--mut)' }[v as 'ok'] }}>{c.lls?.total}<small>score /12</small></div> : <span className="wait"><Ic n="clock" s={11} w={2.6} /> {t.waiting}</span>}</div>; })}</div>
+        return <div className="pcard" key={code}><span className={`av ${v}`} style={{ width: 40, height: 40, background: '#3b5b86', fontSize: 17 }}>{String(name(code))[0]}</span><div className="grow"><b>{name(code)}</b><div className="mut">{c ? `${when(c.time)} · ${c.altM ? `${c.altM.toLocaleString('en')} m` : ''}${c.by === 'companion' ? (es ? ' · autochequeo' : ' · self-check') : ''}` : (es ? 'sin chequeos todavía' : 'no check received yet')}</div></div>
+          {c ? <div className="sc" style={{ color: { go_down: 'var(--r)', no_higher: 'var(--a-ink)', ok: 'var(--g-ink)', none: 'var(--mut)' }[v as 'ok'] }}>{c.lls ? <>{c.lls.total}<small>score /12</small></> : <small>{es ? 'señal de alarma' : 'red flag'}</small>}</div> : null}</div>; })}</div>
         <div className="card flat" style={{ fontSize: 12 }}><b>Score</b> = {es ? 'puntuación de mal de altura Lake Louise, 0–12 (3+ con dolor de cabeza = mal de altura).' : 'Lake Louise altitude-sickness score, 0–12 (3+ with a headache = altitude sickness, 10+ severe).'}<br /><b>{t.never}</b></div></div>
       <div className="card"><Hd n="nav" c="t-gps" title={es ? 'Última posición' : 'Last position'} sub={es ? 'no el recorrido' : 'not the trail'} />
         {last?.lat != null ? <TrackMap trail={[{ lat: last.lat, lng: last.lng, alt: last.altM ?? null, t: last.at }]} help={app.help()} lastOnly label={() => last.place ?? null} /> : <div className="mut">{es ? 'Sin posición todavía.' : 'No position yet.'}</div>}
         <div className="legend">{es ? 'Solo el último punto. El recorrido se queda en el teléfono.' : 'Followers get the last point only. The trail stays on the phone.'}</div>
         {d.trip?.oxygen?.inUse && <div className="mut" style={{ marginTop: 6 }}><Ic n="oxy" s={13} /> {es ? 'Oxígeno en uso' : 'Oxygen in use'}: ~{hm(d.trip.oxygen.minutesLeft)} {es ? 'restantes (estimado)' : 'left (estimate)'}</div>}
-        {d.trip?.descent && <div className="mut" style={{ marginTop: 4 }}><Ic n="down" s={13} /> {es ? 'Bajando hacia' : 'Descending toward'} {d.trip.descent.targetName ?? `${d.trip.descent.targetAltM} m`} {es ? 'desde' : 'since'} {hhmm(d.trip.descent.startedAt)}</div>}
+        {d.trip?.descent && <div className="mut" style={{ marginTop: 4 }}><Ic n="down" s={13} /> {es ? 'Bajando hacia' : 'Descending toward'} {d.trip.descent.targetName ?? `${d.trip.descent.targetAltM} m`} {es ? 'desde' : 'since'} {when(d.trip.descent.startedAt)}</div>}
       </div>
     </div>
-    {d.summary && <div className="card"><Hd n="cloud" c="t-cloud" title={t.summary} sub={es ? 'en español, escrito por IA en la nube' : 'written by cloud AI'} right={<Badge source="cloud" />} /><div style={{ fontSize: 14 }}>{d.summary.text}</div><div className="mut" style={{ marginTop: 4 }}>{hhmm(d.summary.at)}</div></div>}
+    {d.summary && <div className="card"><Hd n="cloud" c="t-cloud" title={t.summary} sub={es ? 'en español, escrito por IA en la nube' : 'written by cloud AI'} right={<Badge source="cloud" />} /><div style={{ fontSize: 14 }}>{d.summary.text}</div><div className="mut" style={{ marginTop: 4 }}>{when(d.summary.at)}</div></div>}
     {d.reviews.map(r => <div className="card" key={r.id}><Hd n="clock" c="t-cloud" title={`${es ? 'Resumen del viaje' : 'Trip review'} · ${name(String(r.id))}`} sub={es ? 'lee todos los chequeos · solo información' : 'reads every check · insight only'} right={<Badge source="cloud" />} />
-      {Array.isArray(r.scores) && <div className="hist">{r.scores.map((x: Doc, i: number) => <div key={i}><b style={{ color: 'var(--ink)', fontSize: 13 }}>{x.total}</b><i style={{ height: 6 + x.total * 4.5, background: x.total >= 10 ? 'var(--r)' : x.total >= 3 ? 'var(--a)' : 'var(--g)' }} />{hhmm(x.at)}</div>)}</div>}
+      {Array.isArray(r.scores) && <div className="hist">{r.scores.map((x: Doc, i: number) => <div key={i}><b style={{ color: 'var(--ink)', fontSize: 13 }}>{x.total}</b><i style={{ height: 6 + x.total * 4.5, background: x.total >= 10 ? 'var(--r)' : x.total >= 3 ? 'var(--a)' : 'var(--g)' }} />{when(x.at)}</div>)}</div>}
       <div style={{ fontSize: 13 }}>{r.text}</div><div className="mut">{es ? 'Las reglas fijas tomaron cada decisión.' : 'The fixed rules made every decision.'}</div></div>)}
     {d.events.length > 0 && <div className="card"><Hd n="mic" c="t-log" title={es ? 'Cronología del incidente' : 'Incident timeline'} sub={es ? 'los medicamentos se quedan en el teléfono' : 'medicine entries stay on the phone'} />
-      {d.events.map(e => <div className="ev" key={e.id}><b>{hhmm(e.at)}</b><span>{e.type} · {e.detail}</span></div>)}</div>}
-    {viewer.role === 'agency' && d.report && <div className="card" id="report"><Hd n="file" c="t-down" title="Incident record" sub={d.report.status === 'draft' ? 'drafted automatically when the evacuation arrived · facts from the phone records' : `approved by the agency at ${hhmm(d.report.approvedAt)}`} right={d.report.status === 'draft' ? <Badge source={d.report.source === 'cloud' ? 'cloud' : 'code'} /> : <span className="badge code">approved</span>} />
+      {d.events.map(e => <div className="ev" key={e.id}><b>{when(e.at)}</b><span>{e.type} · {e.detail}</span></div>)}</div>}
+    {viewer.role === 'agency' && d.report && <div className="card" id="report"><Hd n="file" c="t-down" title="Incident record" sub={d.report.status === 'draft' ? 'drafted automatically when the evacuation arrived · facts from the phone records' : `approved by the agency at ${when(d.report.approvedAt)}`} right={d.report.status === 'draft' ? <Badge source={d.report.source === 'cloud' ? 'cloud' : 'code'} /> : <span className="badge code">approved</span>} />
       <div style={{ fontSize: 13 }}><b>{d.report.summary}</b></div>
       <div style={{ fontSize: 12.5, marginTop: 6 }}>{(d.report.lines ?? []).map((l: string, i: number) => <div key={i} className="ev"><span>{l}</span></div>)}</div>
       <div className="mut" style={{ marginTop: 6 }}>For the clinic, insurer and Nepal's rescue-documentation rules. An honest record, not a fraud-proof one.</div>

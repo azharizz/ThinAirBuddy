@@ -5,14 +5,14 @@ import { planWarnings } from '../domain/plan';
 import { placeName } from '../domain/track';
 import { dueNow, nextAction, timeline, tomorrow } from '../features/today';
 import { AltProfile, NightsMini, TrackMap } from './charts';
-import { ago, Av, Badge, go, hhmm, hm, Hd, Ic, km, Spark, Tile, useApp } from './kit';
+import { ago, Av, Badge, go, hhmm, hm, Hd, Ic, km, scoreText, Spark, Tile, totals, useApp, useGps } from './kit';
 import { Mascot } from './Mascot';
 
 export function Today({ focus }: { focus?: string }) {
   const [app, s] = useApp();
   const f = app.facts(), nx = nextAction(app), steps = timeline(app), tm = tomorrow(app), due = dueNow(app), ox = app.oxy();
   const place = app.placeHere(), alt = f.curAltM ?? app.altNow(), t = app.tempNow();
-  const sugRef = useRef<HTMLDivElement>(null);
+  const sugRef = useRef<HTMLDivElement>(null), gps = useGps(app);
   useEffect(() => { if (focus === 'plan-change') sugRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, [focus]);
   const tile: Record<string, [string, string]> = { morning: ['check', 't-check'], walk: ['nav', 't-gps'], evening: ['users', 't-check'], night: ['moon', 't-night'], tomorrow: ['cal', 't-plan'] };
   const pw = s.plan ? planWarnings(s.plan.days, s.plan.start.altM, app.rules) : [];
@@ -25,22 +25,23 @@ export function Today({ focus }: { focus?: string }) {
       <span className="grow"><b>{p.name}</b> {p.age && <span className="mut">{p.age}</span>} {p.device === 'companion' && p.paired && <span className="dv2 ok"><Ic n="phone" s={10} w={2.6} /> own phone · paired</span>}
         <div className="mut">{d?.kind === 'in_person' ? <span className="a"><b>Self-check {c?.total}/12: check in person</b></span>
           : d ? <><b style={{ color: 'var(--cloud)' }}>Due now</b>{c ? ` · last ${hhmm(c.at)}` : ''}</>
-          : c ? <><span className="gr"><Ic n="ok" s={11} w={3} /></span> checked {hhmm(c.at)} · score {c.total}/12</> : 'no check yet'}
-          <Spark totals={app.checksOf(p.id).reverse().map(x => x.total)} /></div></span>
+          : c ? <><span className="gr"><Ic n="ok" s={11} w={3} /></span> checked {hhmm(c.at)} · {scoreText(c)}</> : 'no check yet'}
+          <Spark totals={totals(app.checksOf(p.id).reverse())} /></div></span>
       <Ic n="chev" s={18} />
     </div>;
   };
   return <>
     <div className="hero">
       <div className="row" style={{ alignItems: 'flex-start' }}>
-        <div className="grow"><div className="k"><Ic n="pin" s={12} w={2.6} /> You're at</div><div className="place">{place ?? (s.trail.length ? 'Unknown place' : 'Waiting for GPS')}</div>
+        <div className="grow"><div className="k"><Ic n="pin" s={12} w={2.6} /> You're at</div><div className="place">{place ?? (s.trail.length ? 'Unknown place' : gps.perm === 'denied' || gps.perm === 'none' ? 'Location off' : 'Waiting for GPS')}</div>
           <div className="alt">{alt != null ? km(alt) : '—'}<span className="u">m</span></div></div>
         {f.nights.length > 0 && <div className="nights"><div className="k" style={{ textAlign: 'right' }}>Sleeping alt. · km</div><NightsMini nights={f.nights} tonight={f.arrivedAt ? f.curAltM : null} /></div>}
       </div>
       <div style={{ color: '#dbe6f5', fontSize: 12, marginTop: 2 }}>
         {f.gainTodayM != null && f.arrivedAt ? <>Tonight you sleep <b style={{ color: '#fff' }}>{f.gainTodayM >= 0 ? `${f.gainTodayM} m higher` : `${-f.gainTodayM} m lower`}</b> than last night{f.gainTodayM > app.rules.plan.maxSleepGainM && (f.curAltM ?? 0) > app.rules.plan.ruleAboveM ? ` (rule: max ${app.rules.plan.maxSleepGainM} m).` : '.'}</>
-          : s.trail.length ? 'GPS records your way and the signal along it, with no internet.' : 'Location is used on this device only. Allow it so the app can learn your sleeping altitude.'}
+          : s.trail.length ? 'GPS records your way and the signal along it, with no internet.' : gps.perm === 'denied' ? 'Location is blocked: allow it in the browser\'s site settings. Until then the app uses your plan.' : 'Location is used on this device only. Allow it so the app can learn your sleeping altitude.'}
       </div>
+      {!s.trail.length && gps.perm === 'prompt' && <button className="btn sm" style={{ marginTop: 6 }} onClick={gps.ask}><Ic n="pin" s={14} /> Allow location</button>}
       <div className="chips"><span className="chipx"><Ic n="signal" s={12} w={2.6} /> GPS · no internet</span>{t != null && <span className="chipx"><Ic n="thermo" s={12} w={2.6} /> {t} °C tonight</span>}</div>
       {nx ? <button className="nextbtn" onClick={() => go(nx.to)}><span className="k2">Next</span>{nx.label}<Ic n="chev" s={18} w={2.6} /></button>
         : <div className="nextbtn done"><Ic n="ok" s={16} w={3} /> {s.people.some(p => p.nextCheckAt) ? `Night re-check at ${hhmm(Math.min(...s.people.filter(p => p.nextCheckAt).map(p => p.nextCheckAt!)))} · the alarm rings by itself` : 'All done for now'}</div>}
@@ -64,7 +65,7 @@ export function Today({ focus }: { focus?: string }) {
         {st.id === 'night' && t != null && f.arrivedAt && <div className="row" style={{ marginTop: 7, alignItems: 'flex-start' }}>{t <= app.rules.cold.tipBelowC ? <Mascot mood="cold" size={38} title="freezing night" /> : <Tile n="thermo" c="t-wx" sm />}<div className="mut"><b style={{ color: 'var(--ink)' }}>{t} °C tonight</b> · forecast saved {ago(s.weather!.savedAt, app.now())}
           {t <= app.rules.cold.tipBelowC && <><br />• Keep phones and the oximeter inside a sleeping bag: phones can switch off below 0 °C.<br />• Keep sick people warm: cold raises lung pressure, a HAPE risk (WMS).</>}</div></div>}
         {st.id === 'tomorrow' && <>
-          <div className="mut">{s.plan ? (tm.place ? <>{tm.place} ({km(tm.altM)} m, your plan){tm.gainM != null && <> · {tm.gainM >= 0 ? '+' : ''}{tm.gainM} m</>}{nextWarn && nextWarn.lvl !== 'i' && <span className={nextWarn.lvl === 'r' ? 'r' : 'a'}> · {nextWarn.msg}</span>}</> : 'End of your plan.')
+          <div className="mut">{s.plan ? (tm.place ? <>{tm.place} ({km(tm.altM)} m, your plan){tm.gainM != null && !(nextWarn && nextWarn.lvl !== 'i') && <> · {tm.gainM >= 0 ? '+' : ''}{tm.gainM} m</>}{nextWarn && nextWarn.lvl !== 'i' && <span className={nextWarn.lvl === 'r' ? 'r' : 'a'}> · {nextWarn.msg}</span>}</> : 'End of your plan.')
             : <><span className="a">No plan yet: the app still works from GPS.</span> <a className="link" onClick={() => go('#/plan')}>Add one</a></>}</div>
           {tm.warn.filter(x => x.includes("don't go higher")).map(w => <div className="warn" key={w} style={{ margin: '7px 0 0' }}><Ic n="alert" s={14} /> <b>{w}</b></div>)}
           {s.suggestion && <div className="info" id="sugg" ref={sugRef} style={{ margin: '7px 0 0' }}><Badge source="cloud" /> <b>Plan check:</b> {s.suggestion.note}

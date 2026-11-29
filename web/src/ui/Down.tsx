@@ -2,20 +2,17 @@
 // the way down and first light, incident log (Nano, on device), handover card, evacuation message + outbox ladder.
 import { useEffect, useState } from 'react';
 import { minutesToFirstLight, oxygenWarnings, to15 } from '../domain/oxygen';
-import { simulateDescent } from '../features/demo';
 import { AltProfile, TrackMap } from './charts';
-import { Badge, go, Hd, hhmm, hm, Ic, simOn, km, Qr, sheet, toast, useApp, useSpeech } from './kit';
+import { Badge, go, Hd, hhmm, hm, Ic, km, Qr, sheet, toast, useApp, useSpeech } from './kit';
 import { placeOf } from './Today';
 
 export function Down() {
   const [app, s] = useApp();
   const d = s.descent;
-  const [walking, setWalking] = useState(false);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [gauge, setGauge] = useState(''), [temp, setTemp] = useState('');
   const sp = useSpeech('en', t => setNote(t));
-  const [stop, setStop] = useState<(() => void) | null>(null);
   useEffect(() => () => stop?.(), [stop]);
   if (!d) return <div className="card"><Hd n="down" c="t-mute" title="Not going down" sub="this lights up only after a red result" /><button className="btn ghost" onClick={() => go('#/today')}>Back to Today</button></div>;
   const p = s.people.find(x => x.id === d.personId), n = p?.name.split(' ')[0] ?? 'them';
@@ -45,14 +42,12 @@ export function Down() {
   }
   return <>
     <div className="dhero"><div className="row"><b style={{ fontSize: 15 }}><Ic n="down" s={18} w={2.6} /> With {n} · don't go alone</b></div>
-      <div className="alts" style={{ marginTop: 6 }}><b>{km(pr.cur)} m</b><span>→ {km(d.targetAltM)} m{d.targetName ? `, where ${n} slept well (${d.targetName})` : ''}</span></div>
+      <div className="alts" style={{ marginTop: 6 }}><b>{km(pr.cur)} m</b><span>→ {km(d.targetAltM)} m{d.targetName ? (d.sleptThere ? `, where the group slept (${d.targetName})` : `, ${d.targetName}`) : ''}</span></div>
       <div className="bar"><i style={{ width: `${pr.pct}%` }} /></div>
       <div style={{ fontSize: 12.5, opacity: .92 }}>{pr.arrived ? <b><Ic n="ok" s={13} w={3} /> Reached the target altitude. Keep watching; re-check in 1 h.</b>
         : <>−{pr.done} of −{pr.need} m{eta != null ? ` · ETA ~${hm(eta)} (your own track)` : ''} · re-check {d.nextAt > app.now() ? `in ${hm((d.nextAt - app.now()) / 60_000)}` : 'now'}</>}</div>
       {d.nextAt <= app.now() && !pr.arrived && <div className="row" style={{ marginTop: 8 }}><span className="grow"><b>30-min re-check: how is {n}?</b></span>
         <button className="btn sm g" onClick={() => app.descentRecheck('better')}>Better</button><button className="btn sm a" onClick={() => app.descentRecheck('same')}>Same</button><button className="btn sm r" style={{ background: '#fff', color: 'var(--r)' }} onClick={() => app.descentRecheck('worse')}>Worse</button></div>}
-      {simOn() && !pr.arrived && <button className="btn" style={{ background: '#fff', color: 'var(--r)', marginTop: 10 }} onClick={() => { if (walking) { stop?.(); setWalking(false); return; } setWalking(true); setStop(() => simulateDescent(app, () => setWalking(false))); }}>
-        {walking ? <><Ic n="pause" s={16} /> walking down…</> : <><Ic n="play" s={16} /> Walk down (demo: replays your track)</>}</button>}
       {pr.arrived && <button className="btn" style={{ background: '#fff', color: 'var(--r)', marginTop: 10 }} onClick={() => { app.endDescent(); go('#/today'); }}><Ic n="ok" s={16} /> End going-down mode</button>}
     </div>
     <div className="card"><Hd n="map" c="t-down" title="The way down" sub="the way you came up, reversed" />
@@ -81,7 +76,6 @@ export function Down() {
       <div className="row" style={{ gap: 6 }}><input className="f grow" value={note} placeholder="e.g. gave her oxygen, two litres, just now" onChange={e => setNote(e.target.value)} onKeyDown={e => e.key === 'Enter' && addNote(note)} />
         <button className="btn sm ghost" style={{ margin: 0 }} onClick={() => (sp.on ? sp.stop() : sp.start())} aria-label="speak"><Ic n="mic" s={16} /></button>
         <button className="btn sm" style={{ margin: 0 }} disabled={busy || !note.trim()} onClick={() => addNote(note)}>{busy ? <span className="spin" /> : 'Add'}</button></div>
-      {simOn() && ['Gave her oxygen, two litres, just now', "She vomited again but she's walking with help", 'Gave her the dexamethasone the doctor prescribed'].map(t => <button key={t} className="say" style={{ marginTop: 6 }} onClick={() => addNote(t)}><Ic n="mic" s={13} /> “{t}”</button>)}
       {s.events.filter(e => e.personId === d.personId || e.personId == null).map(e => <div className="ev" key={e.id}><b>{hhmm(e.at)}</b><span>{e.type} · {e.detail}</span></div>)}
       <button className="btn sm ghost" onClick={showHandover}><Ic n="file" s={14} /> Handover card for clinic / helicopter crew</button></div>
     <div className="card"><Hd n="send" c="t-down" title="Evacuation request" sub="SMS-size message (LLS = Lake Louise score)" />

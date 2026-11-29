@@ -82,28 +82,15 @@
       "model": "cloudLite",
       "grounding": "search"
     },
-    "packRead": {
-      "sensitive": false,
-      "cloudOnly": true,
-      "schema": "itinerary",
-      "model": "cloudAgent"
-    },
-    "packPlaces": {
-      "sensitive": false,
-      "cloudOnly": true,
-      "schema": "places",
-      "model": "cloudAgent",
-      "grounding": "maps"
-    },
-    "packFix": {
-      "sensitive": false,
-      "cloudOnly": true,
-      "schema": "itinerary",
-      "model": "cloudAgent"
-    },
     "planFill": {
       "sensitive": false,
       "cloudOnly": false,
+      "schema": "planFill",
+      "model": "cloudLite"
+    },
+    "planPhoto": {
+      "sensitive": false,
+      "cloudOnly": true,
       "schema": "planFill",
       "model": "cloudLite"
     },
@@ -206,21 +193,15 @@
       "dice cosas sin sentido"
     ],
     "ataxia": [
-      "wobbly",
       "can't walk straight",
       "cannot walk straight",
       "can't walk in a straight line",
-      "stumbling",
       "staggering",
-      "unsteady",
-      "losing balance",
-      "lost balance",
       "walks like drunk",
       "walking like drunk",
       "tambalea",
       "tambaleando",
-      "no puede caminar recto",
-      "pierde el equilibrio"
+      "no puede caminar recto"
     ],
     "drowsy": [
       "can't wake",
@@ -295,6 +276,19 @@
       "still worse after rest",
       "peor despues de descansar",
       "peor a pesar del descanso"
+    ]
+  },
+  "redFlagHintKeywords": {
+    "_about": "Words that MAY mean a red flag but are common on any trail (tired legs, rocky path). They never decide by themselves: they make the heel-to-toe walk test required, and the test decides.",
+    "ataxia": [
+      "wobbly",
+      "unsteady",
+      "stumbling",
+      "losing balance",
+      "lost balance",
+      "pierde el equilibrio",
+      "inestable",
+      "se tropieza"
     ]
   },
   "medicineWords": [

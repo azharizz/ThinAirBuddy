@@ -1,11 +1,13 @@
 // Altitude as a shape (PRODUCT.md §6.19): plan chart with the 3,000 m zone, 3-night mini chart, score history,
-// and the track map drawn from the real GPS trail (no tiles needed: the trail, signal spots and aid posts are enough
-// to answer "how far down, and where is help" - focus rule §6.11).
+// and the track map: the real map (OpenStreetMap, ./RealMap) when available, else drawn from the GPS trail alone (the
+// trail, signal spots and aid posts are enough to answer "how far down, and where is help" - focus rule §6.11).
 import type { Place } from '../domain/engine';
 import { isRest, type PlanDay, type Warn } from '../domain/plan';
 import { signalSpots, type Night, type TrackPt } from '../domain/track';
 import type { CheckRec } from '../features/app';
-import { hhmm, scoreCol } from './kit';
+import { hhmm, scoreCol, useApp } from './kit';
+import { areaAt, mapSource, onMapsChange } from '../features/maps';
+import { Component, lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 
 const localDay = (t: number) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
@@ -56,12 +58,32 @@ export function NightsMini({ nights, tonight }: { nights: Night[]; tonight: numb
 export function HistChart({ checks }: { checks: CheckRec[] }) {
   const L = [...checks].sort((a, b) => a.at - b.at).slice(-8);
   if (!L.length) return null;
-  return <div className="hist">{L.map(c => <div key={c.id}><b style={{ color: 'var(--ink)', fontSize: 13 }}>{c.total}</b><i style={{ height: 6 + c.total * 4.5, background: scoreCol(c.total) }} />{hhmm(c.at)}<br />{c.altM ? `${(c.altM / 1000).toFixed(2)} km` : ''}</div>)}</div>;
+  return <div className="hist">{L.map(c => <div key={c.id}><b style={{ color: c.unscored ? 'var(--r-ink)' : 'var(--ink)', fontSize: 13 }}>{c.unscored ? '!' : c.total}</b><i style={{ height: c.unscored ? 60 : 6 + c.total * 4.5, background: c.unscored ? 'var(--r)' : scoreCol(c.total) }} title={c.unscored ? 'red flag: not scored' : undefined} />{hhmm(c.at)}<br />{c.altM ? `${(c.altM / 1000).toFixed(2)} km` : ''}</div>)}</div>;
 }
 
 type MapOpts = { trail: TrackPt[]; help?: Place[]; plan?: { lat: number; lng: number; name: string }[]; down?: { target: { lat: number; lng: number; name: string | null } | null }; label?: (p: { lat: number; lng: number }) => string | null; lastOnly?: boolean };
 /** Track map: your track (solid), the planned route (dashed), the way down (red, your track reversed), data-worked spots, aid posts. */
-export function TrackMap({ trail, help = [], plan = [], down, label, lastOnly }: MapOpts) {
+/** Track map: the real map (OpenStreetMap) when this area is saved on the phone or there is signal, else the drawn map. */
+export function TrackMap(o: MapOpts) {
+  const [app] = useApp();
+  const [, tick] = useState(0);
+  useEffect(() => onMapsChange(() => tick(x => x + 1)), []);
+  const cur = o.trail[o.trail.length - 1], src = cur ? mapSource(cur, app.isOnline()) : null;
+  const drawn = <DrawnMap {...o} />;
+  if (!src) return <>{drawn}{cur && !o.lastOnly && <div className="mut" style={{ fontSize: 11, marginTop: 4 }}>Drawn map: no signal and no map saved for this area{areaAt(cur) ? ' (Plan → Ready for offline → Download map)' : ''}.</div>}</>;
+  return <MapGuard fallback={drawn}><Suspense fallback={drawn}><RealMap {...o} source={src} /></Suspense>
+    {!o.lastOnly && <div className="mut" style={{ fontSize: 11, marginTop: 4 }}>{src.kind === 'offline' ? 'Map saved on this phone: works with no signal.' : 'Map from the internet: save it for no signal in Plan → Ready for offline.'}</div>}</MapGuard>;
+}
+const RealMap = lazy(() => import('./RealMap'));
+/** No WebGL or a broken map file: show the drawn map instead (never a blank card). */
+export class MapGuard extends Component<{ fallback: ReactNode; children: ReactNode }, { bad: boolean }> {
+  state = { bad: false };
+  static getDerivedStateFromError() { return { bad: true }; }
+  render() { return this.state.bad ? this.props.fallback : this.props.children; }
+}
+
+/** The app's own drawn map (no map data needed): works anywhere, with no signal. */
+function DrawnMap({ trail, help = [], plan = [], down, label, lastOnly }: MapOpts) {
   const pts = trail.filter((_, i) => i % Math.max(1, Math.floor(trail.length / 400)) === 0 || i === trail.length - 1);
   const cur = trail[trail.length - 1];
   if (!cur) return <div className="mut" style={{ padding: 12, textAlign: 'center' }}>No GPS track yet. It records by itself on the way, no internet needed.</div>;

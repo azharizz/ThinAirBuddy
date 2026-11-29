@@ -65,7 +65,11 @@ class TrekApp(
     // ---------- plan (F1, F3, F14) ----------
     fun setPlan(p: Plan?) { set { it.copy(plan = p, suggestion = null) }; queueTrip() }
     fun pickRoute(name: String) = setPlan(routes.plan(name, now(), state.plan?.startDate))
-    fun editDay(i: Int, d: PlanDay) = state.plan?.let { p -> setPlan(p.copy(days = p.days.mapIndexed { k, x -> if (k == i) d.copy(src = "manual") else x }, editedAt = now())) }
+    fun editDay(i: Int, d: PlanDay) = state.plan?.let { p ->
+        // A new place name gets its own position from the offline list (or none): never the old place's position.
+        val old = p.days.getOrNull(i)
+        val fixed = if (old != null && old.place != d.place && d.lat == old.lat && d.lng == old.lng) routes.lookup(d.place).let { g -> d.copy(lat = g?.lat, lng = g?.lng) } else d
+        setPlan(p.copy(days = p.days.mapIndexed { k, x -> if (k == i) fixed.copy(src = "manual") else x }, editedAt = now())) }
     fun addRest(i: Int) = state.plan?.let { p -> setPlan(p.copy(days = addRestAfter(p.days, i), editedAt = now())) }
     fun delDay(i: Int) = state.plan?.let { p -> setPlan(p.copy(days = p.days.filterIndexed { k, _ -> k != i }, editedAt = now())) }
     /** AI fill: cloud with signal (PREFER_IN_CLOUD), Nano offline. AI only names places; altitudes come from the offline gazetteer. */
@@ -107,7 +111,8 @@ class TrekApp(
         val okAlts = checksOf(personId).filter { it.verdict == "ok" && it.altM != null }.map { it.altM!! }
         val nightAlts = f.nights.map { it.sleepAltM }.reversed().ifEmpty { state.plan?.let { pl -> listOf(pl.startAltM) + pl.days.mapNotNull { it.altM } } ?: emptyList() }
         val rec = CheckRec(newId(), personId, at, alt, p?.lat, p?.lng, text, o.scores, tests, o.flags, o.d.verdict, o.d.ruleIds, o.d.total, o.d.ams, o.d.band, o.explain, o.calls, o.inferredBy,
-            "group", if (o.d.verdict == "go_down" && alt != null) descentTarget(alt, okAlts, nightAlts, rules) else null)
+            "group", if (o.d.verdict == "go_down" && alt != null) descentTarget(alt, okAlts, nightAlts, rules) else null,
+            unscored = scores == null && o.d.verdict == "go_down")
         val hours = rules.recheckHours[o.d.verdict]
         set { s -> s.copy(checks = s.checks + rec, people = s.people.map { if (it.id == personId) it.copy(nextCheckAt = if (o.d.verdict == "no_higher" && hours != null) rec.at + (hours * 3_600_000).toLong() else null) else it }) }
         queueCheck(rec, person)
@@ -118,13 +123,13 @@ class TrekApp(
         val tid = state.tripId; val name = if (state.shareNames) person.name.substringBefore(' ') else null
         val data = buildJsonObject {
             put("personCode", person.code); put("name", name); put("time", rec.at); put("altM", rec.altM); put("lat", rec.lat); put("lng", rec.lng)
-            put("lls", buildJsonObject { put("headache", rec.scores.headache); put("gi", rec.scores.gi); put("fatigue", rec.scores.fatigue); put("dizziness", rec.scores.dizziness); put("total", rec.total) })
+            if (rec.unscored) put("lls", JsonNull) else put("lls", buildJsonObject { put("headache", rec.scores.headache); put("gi", rec.scores.gi); put("fatigue", rec.scores.fatigue); put("dizziness", rec.scores.dizziness); put("total", rec.total) })
             put("tests", rec.tests?.let { t -> buildJsonObject { put("gait", t.gait); put("breathsPerMin", t.breathsPerMin); put("spo2", t.spo2) } } ?: JsonNull)
             put("redFlags", JsonArray(rec.flags.map { JsonPrimitive(it) })); put("verdict", rec.verdict); put("ruleIds", JsonArray(rec.ruleIds.map { JsonPrimitive(it) })); put("inferredBy", rec.inferredBy); put("by", rec.by)
         }
         val jobs = mutableListOf(Job(rec.id, "check", rec.at, "trips/$tid/checks/${rec.id}", data, null, null, "waiting", 0, null))
         if (rec.verdict == "go_down") jobs.add(0, Job("e" + rec.id, "evac", rec.at, "trips/$tid/evac/${rec.id}", buildJsonObject {
-            put("personCode", person.code); put("name", name); put("verdict", rec.verdict); put("total", rec.total); put("redFlags", JsonArray(rec.flags.map { JsonPrimitive(it) }))
+            put("personCode", person.code); put("name", name); put("verdict", rec.verdict); if (rec.unscored) put("total", JsonNull) else put("total", rec.total); put("redFlags", JsonArray(rec.flags.map { JsonPrimitive(it) }))
             put("ruleIds", JsonArray(rec.ruleIds.map { JsonPrimitive(it) })); put("altM", rec.altM); put("lat", rec.lat); put("lng", rec.lng); put("place", placeHere()); put("createdAt", rec.at); put("status", "open"); put("sms", evacSms(rec, person)) },
             null, null, "waiting", 0, null))
         set { s -> s.copy(jobs = s.jobs + jobs) }
@@ -174,7 +179,7 @@ class TrekApp(
         val p = state.people.firstOrNull { it.id == pid }; val f = facts(); val out = mutableListOf<String>()
         if (p != null) out += "Person ${if (withMeds) "${p.name}, " else ""}code ${p.code}${p.age?.takeIf { withMeds || state.shareNames }?.let { ", age $it" } ?: ""}."
         if (f.nights.isNotEmpty()) out += "Slept at: ${f.nights.takeLast(3).joinToString { "${it.sleepAltM} m" }}; now ${f.curAltM ?: "?"} m${f.gainTodayM?.let { " (+$it m since last night)" } ?: ""}."
-        for (c in checksOf(pid).reversed()) out += "${hhmm(c.at)} check: Lake Louise ${c.total}/12${c.tests?.gait?.let { ", heel-to-toe $it" } ?: ""}${if (c.flags.isNotEmpty()) ", red flags ${c.flags.joinToString("+")}" else ""} -> ${c.verdict} (${c.ruleIds.joinToString()})."
+        for (c in checksOf(pid).reversed()) out += "${hhmm(c.at)} check: ${if (c.unscored) "not scored (a red flag stopped the check)" else "Lake Louise ${c.total}/12"}${c.tests?.gait?.let { ", heel-to-toe $it" } ?: ""}${if (c.flags.isNotEmpty()) ", red flags ${c.flags.joinToString("+")}" else ""} -> ${c.verdict} (${c.ruleIds.joinToString()})."
         state.descent?.takeIf { it.personId == pid }?.let { out += "${hhmm(it.startedAt)} descent started from ${it.startAltM} m toward ${it.targetAltM} m." }
         for (e in state.events.filter { it.personId == pid && (withMeds || (it.type != "medicine" && it.type != "note")) }) out += "${hhmm(e.at)} ${e.type}: ${e.detail}."
         if (withMeds && p?.meds?.isNotBlank() == true) out += "Own medicines (from the person's list): ${p.meds}."
@@ -232,14 +237,15 @@ class TrekApp(
         if (r.status != "ok") return
         val items = r.data!!["suggestions"]!!.jsonArray.map { it.jsonObject }.map { SugItem(it.i("day")!!, it.s("action")!!, it.i("altM"), it.s("reason") ?: "") }
             .filter { it.day in p.days.indices && (it.action == "add_rest" || (it.altM != null && it.altM > 0 && p.days[it.day].altM == null)) }.take(3)
-        set { it.copy(suggestion = Suggestion(r.data.s("note") ?: "", items)) }
+        // No concrete, code-validated change: show nothing (an AI "looks fine" note must never contradict the rule warnings).
+        set { it.copy(suggestion = if (items.isEmpty()) null else Suggestion(r.data.s("note") ?: "", items)) }
     }
     private suspend fun writeSummaries() {
         val lastChange = (state.checks.map { it.at } + state.events.map { it.at } + listOfNotNull(state.descent?.startedAt)).maxOrNull() ?: return
         for (lang in state.followerLangs) {
             if ((state.summaries[lang] ?: 0) >= lastChange) continue
-            val lines = state.people.map { p -> val c = latest(p.id); "${if (state.shareNames) p.name.substringBefore(' ') else p.code}: ${c?.let { "score ${it.total}/12, ${it.verdict}, ${it.altM ?: "?"} m" } ?: "no check yet"}" } +
-                listOfNotNull(state.descent?.let { "descending toward ${it.targetName ?: "${it.targetAltM} m"}${if (state.oxygen.inUse != null) ", on oxygen" else ""}" }, "last place ${placeHere() ?: "unknown"}")
+            val lines = state.people.map { p -> val c = latest(p.id); "${if (state.shareNames) p.name.substringBefore(' ') else p.code}: ${c?.let { "${it.scoreText()}, result \"${verdictWords(it.verdict)}\" at ${hhmm(it.at)}, ${it.altM ?: "?"} m" } ?: "no check yet"}" } + listOf("times are the group's local time", if (state.descent == null) "going down: not started" else "") .filter { it.isNotEmpty() } +
+                listOfNotNull(state.descent?.let { "going down toward ${it.targetName ?: "${it.targetAltM} m"}${if (state.oxygen.inUse != null) ", on oxygen" else ""}" }, "last place ${placeHere() ?: "unknown"}")
             val r = router.run("summary", lines.joinToString("\n"), Extra(mapOf("lang" to if (lang == "es") "Spanish" else "English", "who" to "the family at home")))
             if (r.status == "ok" && safePut("trips/${state.tripId}/summaries/$lang", mapOf("text" to r.data!!.s("text"), "at" to now(), "lang" to lang))) set { it.copy(summaries = it.summaries + (lang to now())) }
         }
@@ -248,7 +254,7 @@ class TrekApp(
         for (p in state.people) {
             val cs = checksOf(p.id).reversed()
             if (cs.size < 3 || state.reviewed[p.id] == cs.size) continue
-            val r = router.run("review", cs.joinToString("\n") { "${hhmm(it.at)} ${it.altM ?: "?"} m score ${it.total} ${it.verdict} ${it.ruleIds.joinToString(",")}" } + "\ntrack: ${factsText(facts())}", Extra(mapOf("lang" to "English")))
+            val r = router.run("review", cs.joinToString("\n") { "${hhmm(it.at)} ${it.altM ?: "?"} m ${if (it.unscored) "red flag, not scored" else "score ${it.total}"} ${it.verdict} ${it.ruleIds.joinToString(",")}" } + "\ntrack: ${factsText(facts())}", Extra(mapOf("lang" to "English")))
             if (r.status != "ok") continue
             val text = r.data!!.s("text")!!
             set { it.copy(reviewed = it.reviewed + (p.id to cs.size), reviews = it.reviews + (p.id to text)) }
@@ -280,3 +286,5 @@ class TrekApp(
     fun setShareNames(v: Boolean) { set { s -> s.copy(shareNames = v, jobs = if (v) s.jobs else s.jobs.map { j -> if (j.state == "sent" || j.data == null) j else j.copy(data = JsonObject(j.data.mapValues { (k, x) -> if (k == "name" || k == "age") JsonNull else x })) }) }; queueTrip() }
     fun reset() = set { State(tripId = "t-" + hex(20), groupCode = "TAB-" + hex(4).uppercase()) }
 }
+
+private fun verdictWords(v: String) = when (v) { "ok" -> "OK to continue"; "no_higher" -> "don't go higher, rest"; else -> "go down now" }

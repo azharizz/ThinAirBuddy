@@ -38,9 +38,6 @@ export function demoReply(r: InferenceRequest): InferenceResult {
         : { title: 'You can continue', body: 'No altitude sickness by the score. Go slow, drink, and check again this evening.' });
     case 'ask': return out({ answer: 'Demo mode: trip answers come from your pack (altitudes, villages, helipads, signal spots).', fromPack: true });
     case 'medq': return { raw: JSON.stringify({ answer: 'Demo mode: a real build asks cloud Gemini with Google Search grounding and shows the sources.', caution: 'Confirm with a doctor or pharmacist.' }), source: 'cloud' };
-    case 'packRead': return out({ routeName: demo.routeName, days: demo.days });
-    case 'packFix': return out({ routeName: demo.routeName, days: demo.days });
-    case 'packPlaces': return out({ places: demo.places });
     case 'planFill': {
       // Split "Dingboche tomorrow, rest there, then Thukla camp and Lobuche" into nights. The cloud also knows Thukla.
       const parts = (r.text ?? '').split(/,|\bthen\b|\band\b|\by luego\b|\.|;/i).map(x => x.trim()).filter(Boolean);

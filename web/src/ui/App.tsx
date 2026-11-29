@@ -6,7 +6,7 @@ import { Check } from './Check';
 import { Down } from './Down';
 import { Eval } from './Eval';
 import { Follow } from './Follow';
-import { Av, Badge, go, hhmm, Ic, isDemo, Overlays, sheet, toast, useApp } from './kit';
+import { Av, Badge, go, hhmm, Ic, isDemo, Overlays, scoreText, sheet, toast, useApp } from './kit';
 import { Mascot, MOODS, moodOf } from './Mascot';
 import { Pair } from './Pair';
 import { Plan } from './Plan';
@@ -72,7 +72,7 @@ function Nav({ route }: { route: string }) {
 function Picker() {
   const [app, s] = useApp();
   return <><div className="row" style={{ marginBottom: 6 }}><Mascot size={40} radius={12} /><div><h2 style={{ margin: 0 }}>Who are you checking?</h2><div className="mut">Anyone can check anyone: the sick person can't judge themselves.</div></div></div>
-    {s.people.map(p => { const c = app.latest(p.id); return <div className="person" key={p.id} onClick={() => { sheet(null); go(`#/check/${p.id}`); }}><Av p={p} v={c?.verdict} s={40} /><span className="grow"><b>{p.name}</b> <span className="mut">{p.age ?? ''}</span><div className="mut">{c ? `Last: ${hhmm(c.at)} · score ${c.total}/12` : 'no check yet'}</div></span><Ic n="chev" /></div>; })}
+    {s.people.map(p => { const c = app.latest(p.id); return <div className="person" key={p.id} onClick={() => { sheet(null); go(`#/check/${p.id}`); }}><Av p={p} v={c?.verdict} s={40} /><span className="grow"><b>{p.name}</b> <span className="mut">{p.age ?? ''}</span><div className="mut">{c ? `Last: ${hhmm(c.at)} · ${scoreText(c)}` : 'no check yet'}</div></span><Ic n="chev" /></div>; })}
     {!s.people.length && <div className="mut" style={{ margin: '8px 0' }}>Nobody added yet.</div>}
     <button className="btn ghost" onClick={() => { sheet(null); go('#/plan/people'); }}><Ic n="plus" s={16} /> Add a person</button>
     <button className="btn ghost" onClick={() => sheet(null)}>Cancel</button></>;

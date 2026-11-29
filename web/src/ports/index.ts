@@ -3,7 +3,9 @@ import type { Mode } from '../domain/router';
 import type { Schema } from '../domain/validate';
 
 export type GroundingPlace = { title?: string; uri?: string; placeId?: string };
-export type InferenceRequest = { task: string; prompt: string; text?: string; schema: Schema; mode: Mode; model: string; grounding?: 'maps' | 'search'; location?: { lat: number; lng: number } };
+export type InferenceRequest = { task: string; prompt: string; text?: string; schema: Schema; mode: Mode; model: string; grounding?: 'maps' | 'search'; location?: { lat: number; lng: number };
+  /** A photo (cloud only): base64 JPEG/PNG, e.g. an itinerary. */
+  image?: { mime: string; data: string } };
 export type InferenceResult = { raw: string; source: 'device' | 'cloud'; places?: GroundingPlace[] };
 
 /** Firebase AI Logic only. onDeviceStatus: 'no_api' | 'available' | 'downloadable' | 'downloading' | 'unavailable'. */

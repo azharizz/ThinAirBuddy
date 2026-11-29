@@ -33,6 +33,7 @@ class Rules(val json: JsonObject) {
     val redFlagRule = o("redFlagRule").mapValues { it.value.jsonPrimitive.content }
     val negations = json.strings("negations")
     val redFlagKeywords = o("redFlagKeywords").mapValues { it.value.jsonArray.map { x -> x.jsonPrimitive.content } }
+    val redFlagHintKeywords = o("redFlagHintKeywords").filterKeys { it != "_about" }.mapValues { it.value.jsonArray.map { x -> x.jsonPrimitive.content } }
     val medicineWords = json.strings("medicineWords")
     val outboxPriority = o("outboxPriority").mapValues { it.value.jsonPrimitive.int }
     val morningHour = o("reminders").i("morningHour")!!
@@ -70,6 +71,12 @@ private fun findPhrase(text: String, phrase: String, negations: List<String>): B
 fun scanRedFlags(text: String, r: Rules): List<String> {
     val t = normalize(text)
     return r.redFlagKeywords.filter { (_, phrases) -> phrases.any { findPhrase(t, it, r.negations) } }.keys.toList()
+}
+
+/** Ambiguous words ("wobbly legs"): never a red flag by themselves, they make the walk test required. */
+fun scanHints(text: String, r: Rules): List<String> {
+    val t = normalize(text)
+    return r.redFlagHintKeywords.filter { (_, phrases) -> phrases.any { findPhrase(t, it, r.negations) } }.keys.toList()
 }
 
 /** 2018 Lake Louise AMS score: AMS = total >= 3 including >= 1 point of headache. */

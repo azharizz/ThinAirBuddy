@@ -131,6 +131,8 @@ describe('app: one loop end to end (demo trip, fakes)', () => {
     const rec = await app.finish(pid, w, w.scores, null, text);
     expect(rec.verdict).toBe('go_down');
     expect(rec.descentAltM).toBe(3867); // where she last felt OK (>= 300 m lower)
+    expect(w.scores).toBeNull(); // a red flag stops before any score...
+    expect(rec.unscored).toBe(true); // ...so the record says so, never a fake 0/12
     expect(app.get().jobs.some(j => j.type === 'evac' && j.state !== 'sent')).toBe(true);
     conn.online = true;
     await app.syncNow();
@@ -138,6 +140,7 @@ describe('app: one loop end to end (demo trip, fakes)', () => {
     expect(keys.some(k => k.includes('/evac/'))).toBe(true);
     const synced = JSON.stringify([...sync.docs.values()]);
     for (const secret of ['Sofia', 'amlodipine', 'tambalea', 'Peor']) expect(synced).not.toContain(secret);
+    expect(sync.docs.get(`trips/${app.get().tripId}/checks/${rec.id}`)).toMatchObject({ lls: null });
     expect(sync.docs.get(`trips/${app.get().tripId}/report/current`)).toMatchObject({ status: 'draft' }); // drafted by itself, agency approves
   });
   it('companion self-check arrives by QR; not OK = check in person (rule shown)', async () => {

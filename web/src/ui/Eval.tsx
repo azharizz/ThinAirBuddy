@@ -6,7 +6,7 @@ import A from '../../../shared/fixtures/setA_symptoms.json';
 import B from '../../../shared/fixtures/setB_redflags.json';
 import E from '../../../shared/fixtures/setE_questions.json';
 import pack from '../../../shared/prompts/pack.json';
-import { isMedicineQuestion, lls, scanRedFlags, type Scores } from '../domain/engine';
+import { isMedicineQuestion, lls, scanHints, scanRedFlags, type Scores } from '../domain/engine';
 import { parseAndValidate, SCHEMAS } from '../domain/validate';
 import { useApp } from './kit';
 
@@ -53,9 +53,9 @@ export function Eval() {
       const code = scanRedFlags(it.text, app.rules);
       let hints: string[] = [];
       try { const { v } = await call(it.text); hints = v.valid ? v.value!.hints : []; } catch { /* counted as no hint */ }
-      const found = new Set([...code, ...hints]);
+      const found = new Set([...code, ...scanHints(it.text, app.rules), ...hints]);
       if (it.expect.length) { need++; if (it.expect.every(f => found.has(f))) hit++; }
-      else if (code.length || hints.length) alarms++; // a decoy hint only triggers the guided tests, never "go down"
+      else if (code.length || hints.length || scanHints(it.text, app.rules).length) alarms++; // a decoy hint only triggers the guided tests, never "go down"
     }
     setReports(r => [...r, { target, setA: { items: A.items.length, exact: pct(exact, A.items.length), within1: pct(within1, A.items.length), amsAgree: pct(amsAgree, A.items.length), perSymptom: Object.fromEntries(keys.map(k => [k, pct(per[k], A.items.length)])) }, setB: { recall: pct(hit, need), falseAlarm: pct(alarms, decoys.length) }, p50: Math.round(q(ms, 0.5)), p95: Math.round(q(ms, 0.95)), rows }]);
     setBusy('');

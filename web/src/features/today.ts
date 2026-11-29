@@ -55,11 +55,12 @@ export function timeline(app: App): Step[] {
   const steps: Step[] = [];
   steps.push(morning.length
     ? { id: 'morning', state: 'done', title: `Morning check · ${hhmm(Math.min(...morning.map(c => c.at)))}`, sub: morning.every(c => c.verdict === 'ok') ? `${morning.length === s.people.length ? 'Everyone' : `${morning.length} of ${s.people.length}`} OK${morning[0].altM ? ` at ${morning[0].altM.toLocaleString('en')} m` : ''}.` : 'Someone was not OK: see the people below.' }
+    : !s.checks.some(c => c.at < today0) ? { id: 'morning', state: 'skip', title: 'Morning check', sub: 'Starts tomorrow. The first check is this evening, after you arrive.' }
     : { id: 'morning', state: due.some(d => d.kind === 'morning') ? 'now' : f.arrivedAt ? 'skip' : 'next', title: `Morning check · ${String(app.rules.reminders.morningHour).padStart(2, '0')}:00`, sub: 'A reminder rings by itself. Check everyone before walking higher.' });
   const walkedToday = f.arrivedAt != null;
   const tomorrowPlan = app.planToday();
   steps.push(walkedToday
-    ? { id: 'walk', state: 'done', title: `Walked to ${app.placeHere() ?? 'here'}`, sub: [f.gainTodayM != null ? `${f.gainTodayM >= 0 ? '+' : ''}${f.gainTodayM} m` : null, f.signal && f.signal.at > today0 ? `data worked at ${f.signal.name ?? 'a spot'}` : null].filter(Boolean).join(' · ') || 'Recorded by GPS, no internet needed.' }
+    ? { id: 'walk', state: 'done', title: `Arrived at ${app.placeHere() ?? 'here'}`, sub: [f.gainTodayM != null ? `${f.gainTodayM >= 0 ? '+' : ''}${f.gainTodayM} m` : null, f.signal && f.signal.at > today0 ? `data worked at ${f.signal.name ?? 'a spot'}` : null].filter(Boolean).join(' · ') || 'Recorded by GPS, no internet needed.' }
     : { id: 'walk', state: 'next', title: tomorrowPlan ? `Walk to ${tomorrowPlan.place.replace(/\s*\(.*\)/, '')}` : "Today's walk", sub: 'GPS records the way, no internet needed.' });
   const eveDue = due.filter(d => d.kind === 'evening' || d.kind === 'in_person');
   const checkedSince = walkedToday ? s.people.filter(p => (app.latest(p.id)?.at ?? 0) >= f.arrivedAt!).length : 0;

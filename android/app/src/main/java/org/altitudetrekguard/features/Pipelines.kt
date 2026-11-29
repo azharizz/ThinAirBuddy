@@ -17,13 +17,13 @@ private fun langName(l: String) = if (l == "es") "Spanish" else "English"
 
 /** context: the last check + ~150-token track facts (code-made), so "worse than before" is understood. Never names. */
 suspend fun analyzeWords(text: String, lang: String, router: InferenceRouter, rules: Rules, context: String = "no earlier check"): WordsResult {
-    val codeFlags = scanRedFlags(text, rules)
+    val codeFlags = scanRedFlags(text, rules); val codeHints = scanHints(text, rules)
     if (codeFlags.isNotEmpty()) return WordsResult(codeFlags, null, emptyList(), "code", null, false, false, 0)
     val r = router.run("extract", text, Extra(mapOf("context" to context)))
-    if (r.status != "ok" && r.status != "draft") return WordsResult(emptyList(), null, emptyList(), "form", null, true, false, if (madeCall(r.status)) 1 else 0)
+    if (r.status != "ok" && r.status != "draft") return WordsResult(emptyList(), null, codeHints, "form", null, true, codeHints.isNotEmpty(), if (madeCall(r.status)) 1 else 0)
     val o = r.data!!
     val scores = Scores(o.i("headache")!!, o.i("gi")!!, o.i("fatigue")!!, o.i("dizziness")!!)
-    val hints = o.strings("hints")
+    val hints = (codeHints + o.strings("hints")).distinct()
     var calls = 1
     var followup: Pair<String, String>? = null
     if (o.b("unclear") == true) {

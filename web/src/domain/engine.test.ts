@@ -4,7 +4,7 @@ import B from '../../../shared/fixtures/setB_redflags.json';
 import C from '../../../shared/fixtures/setC_itineraries.json';
 import D from '../../../shared/fixtures/setD_verdicts.json';
 import E from '../../../shared/fixtures/setE_questions.json';
-import { breathsPerMin, checkPlan, decideVerdict, descentTarget, fromArray, isMedicineQuestion, lls, needTests, scanRedFlags, smsEncode, testFlags, tomorrowWarnings, type Flag, type Gait } from './engine';
+import { breathsPerMin, checkPlan, decideVerdict, descentTarget, fromArray, isMedicineQuestion, lls, needTests, scanHints, scanRedFlags, smsEncode, testFlags, tomorrowWarnings, type Flag, type Gait } from './engine';
 
 describe('set C: ascent plan rules', () => {
   for (const c of C.items) it(`${c.id} ${c.name}`, () => expect(checkPlan(c.sleep)).toEqual(c.expect));
@@ -30,8 +30,16 @@ describe('Lake Louise score', () => {
 
 describe('set B: red-flag words found by code (step 0, before any AI)', () => {
   const red = B.items.filter(i => i.expect.length), decoys = B.items.filter(i => !i.expect.length);
-  for (const i of red) it(`${i.id} finds ${i.expect.join('+')}`, () => expect(new Set(scanRedFlags(i.text))).toEqual(new Set(i.expect)));
+  // found = a red flag (go down now) or a hint (the walk test becomes required and decides)
+  for (const i of red) it(`${i.id} finds ${i.expect.join('+')}`, () => expect(new Set([...scanRedFlags(i.text), ...scanHints(i.text)])).toEqual(new Set(i.expect)));
   for (const i of decoys) it(`${i.id} decoy raises nothing`, () => expect(scanRedFlags(i.text)).toEqual([]));
+  it('everyday trail words are a hint (walk test), never "go down" by themselves', () => {
+    for (const t of ['I feel a little unsteady on my feet after the climb', 'slightly wobbly legs from the descent', 'stumbling over rocks on the trail']) {
+      expect(scanRedFlags(t)).toEqual([]);
+      expect(scanHints(t)).toEqual(['ataxia']);
+    }
+    expect(scanRedFlags("He's staggering, he can't walk straight")).toEqual(['ataxia']);
+  });
 });
 
 describe('set E: medicine questions never answered on the device', () => {

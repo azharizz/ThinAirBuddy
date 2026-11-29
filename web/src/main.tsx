@@ -8,7 +8,7 @@ import * as sim from './features/sim';
 const { simNow } = sim;
 import { App } from './ui/App';
 import { Sim } from './ui/Sim';
-import { AppCtx } from './ui/kit';
+import { AppCtx, takeFix } from './ui/kit';
 import './ui/styles.css';
 
 const env: Env = import.meta.env.VITE_FIREBASE_API_KEY ? 'prod' : 'demo';
@@ -31,9 +31,7 @@ void app.checkDevice().then(() => app.router.warm());
 // GPS track (automatic, works with no signal): the app keeps a point every 25 m or 2 min. Browsers can't read the
 // cell signal level, so on the web "data worked here" comes from real outbox successes only.
 if (phone) navigator.geolocation?.watchPosition(
-  // Altitude only when the device measured it (altitudeAccuracy set): Wi-Fi/IP location reports 0 or nothing, and a fake 0 m
-  // would wreck the sleeping-altitude rules. No altitude = the app uses today's plan place. Paused while the simulator drives GPS.
-  g => { if (!sim.gpsSimulated()) app.recordPosition({ lat: g.coords.latitude, lng: g.coords.longitude, alt: g.coords.altitudeAccuracy != null ? g.coords.altitude : null, acc: g.coords.accuracy, at: app.now() }); },
+  g => takeFix(app, g),
   () => { /* GPS off or denied: the app still works from the plan */ }, { enableHighAccuracy: true, maximumAge: 60_000 });
 
 // Outbox: automatic. Try every 30 s and whenever the browser thinks it is back online (the real check decides).

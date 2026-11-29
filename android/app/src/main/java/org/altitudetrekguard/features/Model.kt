@@ -10,7 +10,11 @@ data class Person(val id: String, val code: String, val name: String, val age: I
 data class Explain(val title: String, val body: String, val source: String)
 data class CheckRec(val id: String, val personId: String, val at: Long, val altM: Int?, val lat: Double?, val lng: Double?, val words: String,
                     val scores: Scores, val tests: Tests?, val flags: List<String>, val verdict: String, val ruleIds: List<String>, val total: Int, val ams: Boolean,
-                    val band: String, val explain: Explain, val calls: Int, val inferredBy: String, val by: String = "group", val descentAltM: Int? = null)
+                    val band: String, val explain: Explain, val calls: Int, val inferredBy: String, val by: String = "group", val descentAltM: Int? = null,
+                    /** A red flag stopped the check before scoring: total is not a score (never show it as 0/12). */
+                    val unscored: Boolean = false)
+/** "score 5/12", or "red flag, not scored". */
+fun CheckRec.scoreText() = if (unscored) "red flag, not scored" else "score $total/12"
 data class Descent(val personId: String, val startedAt: Long, val startAltM: Int, val targetAltM: Int, val targetName: String?, val reachLat: Double?, val reachLng: Double?,
                    val etaMin: Int?, val nextAt: Long)
 data class Event(val id: String, val at: Long, val type: String, val detail: String, val source: String, val personId: String?)

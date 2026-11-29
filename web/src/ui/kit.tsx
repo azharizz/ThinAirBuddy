@@ -12,8 +12,6 @@ export function useApp(): [App, State] {
 }
 export const go = (hash: string) => { location.hash = hash; };
 export const isDemo = () => !import.meta.env.VITE_FIREBASE_API_KEY;
-/** Simulator open: show the synthetic-input helpers (tap what they say, simulated walk down, demo trip). */
-export const simOn = () => localStorage.getItem('tab:sim:open') === '1';
 export const MASCOT = '/mascot/giraffe.svg';
 
 const P: Record<string, string> = {
@@ -150,3 +148,27 @@ export const ago = (t: number, now = Date.now()) => { const m = (now - t) / 60_0
 export const km = (m: number | null | undefined) => (m == null ? '?' : m.toLocaleString('en'));
 export const first = (n: string) => n.split(' ')[0];
 export const VERDICT = { ok: 'OK to continue', no_higher: "Don't go higher", go_down: 'Go down now' } as const;
+
+/** One GPS reading into the app. Altitude only when the device measured it (altitudeAccuracy set): Wi-Fi/IP location
+ *  reports 0 or nothing, and a fake 0 m would wreck the sleeping-altitude rules. Ignored while the simulator drives GPS. */
+export const takeFix = (app: App, g: GeolocationPosition) => {
+  if (localStorage.getItem('tab:sim:gps') === '1') return;
+  app.recordPosition({ lat: g.coords.latitude, lng: g.coords.longitude, alt: g.coords.altitudeAccuracy != null ? g.coords.altitude : null, acc: g.coords.accuracy, at: app.now() });
+};
+export type GpsPerm = 'granted' | 'denied' | 'prompt' | 'none';
+/** Location permission, live: asks once on tap (the browser's own prompt). */
+export function useGps(app: App) {
+  const [perm, setPerm] = useState<GpsPerm>(navigator.geolocation ? 'prompt' : 'none');
+  useEffect(() => {
+    let st: PermissionStatus | null = null;
+    void navigator.permissions?.query({ name: 'geolocation' }).then(p => { st = p; setPerm(p.state as GpsPerm); p.onchange = () => setPerm(p.state as GpsPerm); }).catch(() => {});
+    return () => { if (st) st.onchange = null; };
+  }, []);
+  const ask = () => navigator.geolocation?.getCurrentPosition(g => { setPerm('granted'); takeFix(app, g); }, e => { if (e.code === e.PERMISSION_DENIED) setPerm('denied'); toast(e.code === e.PERMISSION_DENIED ? 'Location is blocked. Allow it in the browser\'s site settings.' : 'No GPS fix yet. Try outside or near a window.'); }, { enableHighAccuracy: true, timeout: 20_000 });
+  return { perm, ask };
+}
+
+/** "score 5/12", or "red flag" when a red flag stopped the check before any score. */
+export const scoreText = (c: { total: number; unscored?: boolean }) => c.unscored ? 'red flag, not scored' : `score ${c.total}/12`;
+/** Score history for sparklines: red-flag checks have no score, so they are left out. */
+export const totals = (cs: { total: number; unscored?: boolean }[]) => cs.filter(c => !c.unscored).map(c => c.total);

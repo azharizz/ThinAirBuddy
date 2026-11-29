@@ -31,5 +31,13 @@
     "yak kharka": [4018, 28.6889, 83.9978], "thorong phedi": [4450, 28.7686, 83.9576], "muktinath": [3800, 28.8167, 83.8667],
     "manali": [2050, 32.2432, 77.1892], "jispa": [3200, 32.6402, 77.1874], "sarchu": [4290, 32.9154, 77.5734], "leh": [3500, 34.1526, 77.5771],
     "pangong lake": [4250, 33.7595, 78.6674], "kunming": [1890, 25.0389, 102.7183], "lijiang": [2400, 26.8721, 100.2299]
+  },
+  "maps": {
+    "_about": "Offline OpenStreetMap areas (Protomaps vector tiles, build 2026-11-28), one per bundled route, served from /maps/. bbox = [west, south, east, north]. © OpenStreetMap contributors (ODbL).",
+    "ebc": {"file": "ebc.pmtiles", "bbox": [86.62, 27.6, 86.92, 28.06], "bytes": 2041576},
+    "kilimanjaro": {"file": "kilimanjaro.pmtiles", "bbox": [37.15, -3.4, 37.5, -3.0], "bytes": 2280123},
+    "annapurna": {"file": "annapurna.pmtiles", "bbox": [83.8, 28.15, 84.45, 28.9], "bytes": 9219398},
+    "manali-leh": {"file": "manali-leh.pmtiles", "bbox": [77.1, 32.15, 78.75, 34.25], "bytes": 4624696},
+    "jade-dragon": {"file": "jade-dragon.pmtiles", "bbox": [100.1, 26.75, 100.35, 27.2], "bytes": 3848925}
   }
 }

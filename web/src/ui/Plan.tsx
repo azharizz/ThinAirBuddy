@@ -1,15 +1,18 @@
 // ① PLAN (optional, never blocks Today; PRODUCT.md §6.9 F1/F3): pick a route (1 tap), type days by hand (no AI),
 // or "Fill from text" (cloud with signal, Nano offline). The chart flags days that break the ascent rules.
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { KINDS, planWarnings, type Kind } from '../domain/plan';
 import type { Lang } from '../domain/templates';
 import { encodePlan } from '../features/pairing';
-import { PlanChart } from './charts';
-import { Av, Badge, go, Hd, Ic, Qr, toast, useApp, useSpeech } from './kit';
+import { MapGuard, PlanChart } from './charts';
+import { Av, Badge, go, Hd, Ic, Qr, sheet, toast, useApp, useGps, useSpeech } from './kit';
+import { areaFor, deleteArea, downloadArea, isSaved, mapSource, onMapsChange } from '../features/maps';
+
 
 export function Plan({ wide, focus }: { wide?: boolean; focus?: string }) {
   const [app, s] = useApp();
-  const p = s.plan, kind: Kind = p?.kind ?? 'A';
+  const [sel, setSel] = useState<Kind | null>(null);
+  const p = s.plan, kind: Kind = sel ?? p?.kind ?? 'A';
   const w = p ? planWarnings(p.days, p.start.altM, app.rules) : [];
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
@@ -24,9 +27,17 @@ export function Plan({ wide, focus }: { wide?: boolean; focus?: string }) {
     if (!r.ok) toast(r.why === 'queued' || r.why === 'no_device' ? 'No signal and no on-device AI here: pick a route or type the days.' : 'Could not read that. Type the days instead.');
     else toast(`${r.source === 'cloud' ? 'Cloud AI' : 'On-device AI'} filled the days. ${r.unknown ? `${r.unknown} place(s) without a known altitude: type it in.` : 'Altitudes from the offline list.'}${r.source === 'device' ? ' With signal, the cloud re-checks the plan by itself.' : ''}`);
   }
+  async function fillPhoto(f: File) {
+    setBusy(true);
+    const img = await shrink(f).catch(() => null);
+    const r = img ? await app.fillPlan('', img) : { ok: false, why: 'image', unknown: 0 };
+    setBusy(false);
+    if (!r.ok) toast(r.why === 'queued' ? 'Reading a photo needs signal. Type or say the days instead.' : r.why === 'empty' ? 'No itinerary found in that photo. Try a sharper one, or type the days.' : 'Could not read that photo. Type the days instead.');
+    else toast(`Cloud AI read the photo: ${r.n ?? 'the'} days filled. Check them: ${r.unknown ? `${r.unknown} place(s) need an altitude.` : 'altitudes from the offline list.'}`);
+  }
   const src = (d: { src: string }) => d.src === 'ai_device' ? <Badge source="device" short={!wide} /> : d.src === 'ai_cloud' ? <Badge source="cloud" short={!wide} /> : <Badge source={d.src === 'route' ? 'route' : 'manual'} />;
   const editor = <>
-    <div className="seg">{(Object.keys(KINDS) as Kind[]).map(k => <button key={k} className={kind === k ? 'on' : ''} onClick={() => app.pickRoute(KINDS[k].routes[0])}><span className="e"><Ic n={KINDS[k].icon} s={20} /></span>{KINDS[k].label}</button>)}</div>
+    <div className="seg">{(Object.keys(KINDS) as Kind[]).map(k => <button key={k} className={kind === k ? 'on' : ''} onClick={() => setSel(k)}><span className="e"><Ic n={KINDS[k].icon} s={20} /></span>{KINDS[k].label}</button>)}</div>
     <div className="mut" style={{ fontSize: 12, margin: '2px 2px 6px' }}>{KINDS[kind].hint}{p && ` Start: ${p.start.place}, ${p.start.altM.toLocaleString('en')} m.`}</div>
     <div className="chips">{KINDS[kind].routes.map(n => <button key={n} className={p?.route === n ? 'on' : ''} onClick={() => app.pickRoute(n)}>{n}</button>)}</div>
     {p && <div className="card" style={{ padding: '10px 10px 8px' }}><PlanChart start={p.start.altM} days={p.days} w={w} wide={wide} />
@@ -40,7 +51,7 @@ export function Plan({ wide, focus }: { wide?: boolean; focus?: string }) {
       <tr><td className="mut">D{i + 1}</td>
         <td><input value={d.place} onChange={e => app.editDay(i, { place: e.target.value })} aria-label={`Day ${i + 1} place`} /></td>
         <td><input className={`alt ${d.altM ? '' : 'need'}`} value={d.altM ?? ''} placeholder="m?" inputMode="numeric" onChange={e => app.editDay(i, { altM: parseInt(e.target.value) || null })} aria-label={`Day ${i + 1} sleeping altitude`} /></td>
-        <td>{src(d)}</td>
+        <td><button className="pinb" title={d.lat != null ? 'Has a map position: arrival and weather work for this place. Tap to change it.' : 'No map position: arrival is detected by time only, no weather. Tap to pick it on the map.'} style={{ color: d.lat != null ? 'var(--g-ink)' : '#8a93a6' }} onClick={() => pickOnMap(app, i)}><Ic n="pin" s={13} w={2.4} />{d.lat == null && <span>pick</span>}</button>{src(d)}</td>
         <td><button className="x" title="add a rest day after this day" onClick={() => app.addRest(i)}><Ic n="plus" s={11} w={3} />rest</button><button className="x" title="remove this day" onClick={() => app.delDay(i)}><Ic n="x" s={12} w={2.6} /></button></td></tr>
       {w[i] && <tr><td /><td colSpan={4} className={`wtxt ${w[i]!.lvl === 'r' ? 'r' : w[i]!.lvl === 'i' ? 'mut' : 'a'}`}><Ic n={w[i]!.lvl === 'r' ? 'stop' : w[i]!.lvl === 'i' ? 'cable' : 'alert'} s={12} w={2.4} /> {w[i]!.msg}</td></tr>}
     </FragmentRow>)}</tbody></table>
@@ -51,6 +62,8 @@ export function Plan({ wide, focus }: { wide?: boolean; focus?: string }) {
       <textarea className="f" value={text} onChange={e => setText(e.target.value)} rows={3} placeholder="e.g. Dingboche tomorrow, rest there, then Lobuche, then Gorak Shep" />
       <button className="btn sm" disabled={busy || !text.trim()} onClick={fill}>{busy ? <span className="spin" /> : <Ic n="rows" s={14} />} Fill the days</button>
       <button className="btn sm ghost" onClick={() => (sp.on ? sp.stop() : sp.start())}><Ic n="mic" s={14} /> {sp.on ? 'Listening…' : 'Say it'}</button>
+      <label className={`btn sm ghost ${!online || busy ? 'dis' : ''}`} title={online ? 'A photo of a printed or handwritten itinerary' : 'Reading a photo needs signal (cloud AI)'}>
+        <Ic n="camera" s={14} /> Photo<input type="file" accept="image/*" capture="environment" hidden disabled={!online || busy} onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void fillPhoto(f); }} /></label>
       <div className="mut" style={{ marginTop: 4 }}>{online ? 'With signal: cloud Gemini (sees only the route).' : 'No signal: Gemini Nano on this device.'} AI only fills the table; you can edit everything; the rules are code.</div></div>
   </>;
   const people = <div ref={peopleRef}><People /></div>;
@@ -107,7 +120,10 @@ function Gear() {
 function Ready() {
   const [app, s] = useApp();
   const [busy, setBusy] = useState(false);
-  const st = s.deviceStatus;
+  const st = s.deviceStatus, gps = useGps(app);
+  const [dl, setDl] = useState<number | null>(null), [, tick] = useState(0);
+  useEffect(() => onMapsChange(() => tick(x => x + 1)), []);
+  const area = s.plan ? areaFor(s.plan.days.filter(d => d.lat != null && d.lng != null).map(d => ({ lat: d.lat!, lng: d.lng! }))) : null;
   const ok = st === 'available';
   async function prepare() {
     setBusy(true);
@@ -120,7 +136,14 @@ function Ready() {
       <span className={`chipx ${s.plan ? 'g' : ''}`}><Ic n="mountain" s={12} /> Places {s.plan ? 'saved' : '(pick a route)'}</span>
       <span className={`chipx ${ok ? 'g' : st === 'downloading' ? 'a' : 'r'}`}><Ic n="chip" s={12} /> Gemini Nano: {ok ? 'ready' : st === 'downloading' ? 'downloading' : st === 'downloadable' ? 'not downloaded' : st === 'no_api' ? 'not on this browser' : 'not available'}</span>
       <span className="chipx g"><Ic n="tap" s={12} /> Tap form: always</span>
+      {area ? <span className={`chipx ${isSaved(area) ? 'g' : 'a'}`}><Ic n="map" s={12} /> Map: {isSaved(area) ? 'saved on this phone' : dl != null ? `downloading ${dl}%` : 'not saved'}</span>
+        : s.plan && <span className="chipx"><Ic n="map" s={12} /> Map: online only for this area</span>}
+      <span className={`chipx ${gps.perm === 'granted' ? 'g' : gps.perm === 'denied' ? 'r' : 'a'}`}><Ic n="pin" s={12} /> GPS: {gps.perm === 'granted' ? (s.pos ? (s.pos.alt != null ? 'on · altitude measured' : 'on · no altitude here, uses the plan') : 'allowed') : gps.perm === 'denied' ? 'blocked' : gps.perm === 'none' ? 'not on this device' : 'not allowed yet'}</span>
     </div>
+    {area && !isSaved(area) && <button className="btn sm" disabled={dl != null} onClick={async () => { setDl(0); const ok = await downloadArea(area, setDl); setDl(null); toast(ok ? 'Map saved: it works with no signal now.' : 'Download failed. Try again on Wi-Fi.'); }}>{dl != null ? <span className="spin" /> : <Ic n="map" s={14} />} Download map ({(area.bytes / 1e6).toFixed(1)} MB)</button>}
+    {area && isSaved(area) && <button className="btn sm ghost" onClick={() => void deleteArea(area)}><Ic n="trash" s={14} /> Remove saved map</button>}
+    {gps.perm === 'prompt' && <button className="btn sm" onClick={gps.ask}><Ic n="pin" s={14} /> Allow location</button>}
+    {gps.perm === 'denied' && <div className="mut" style={{ marginTop: 4 }}>Location is blocked: allow it in the browser's site settings. The app still works from the plan.</div>}
     {!ok && st !== 'no_api' && st !== 'unavailable' && app.adapters.prepareDevice && <button className="btn sm" disabled={busy} onClick={prepare}>{busy ? <span className="spin" /> : <Ic n="chip" s={14} />} Download Gemini Nano</button>}
     {(st === 'no_api' || st === 'unavailable') && <div className="mut" style={{ marginTop: 4 }}>No on-device model here (Chrome desktop with Gemini Nano, or a Pixel 10/11 / Galaxy S26+). Checks use the 4-question tap form: same score, no AI, never a silent cloud call.</div>}
   </div>;
@@ -129,4 +152,31 @@ function Ready() {
 function Erase() {
   const [app] = useApp();
   return <button className="btn sm ghost" onClick={() => { app.reset(); toast('Everything on this device was erased.'); go('#/today'); }}><Ic n="reset" s={14} /> Erase this device</button>;
+}
+
+/** Pick a plan day's position on the real map (needs signal, or the area saved). Tap = set; arrival and weather then work there. */
+function pickOnMap(app: ReturnType<typeof useApp>[0], i: number) {
+  const p = app.get().plan!, d = p.days[i];
+  const near = [...p.days.slice(0, i).reverse(), ...p.days.slice(i + 1)].find(x => x.lat != null && x.lng != null);
+  const center = d.lat != null && d.lng != null ? { lat: d.lat, lng: d.lng } : near ? { lat: near.lat!, lng: near.lng! } : app.usablePos() ?? { lat: 28, lng: 86 };
+  // With signal: OpenStreetMap's own map, which has place names to find the spot by; offline: the saved area (no names).
+  const src = app.isOnline() ? { kind: 'osm' as const } : mapSource(center, false);
+  let at: { lat: number; lng: number } | null = d.lat != null && d.lng != null ? { lat: d.lat, lng: d.lng } : null;
+  sheet(<div><Hd n="pin" c="t-plan" title={`Where is ${d.place || `day ${i + 1}`}?`} sub="tap the map where you sleep · © OpenStreetMap" />
+    {src ? <MapGuard fallback={<div className="mut">This browser can't show the map.</div>}><Suspense fallback={<div className="mut">Loading the map…</div>}>
+      <RealMapLazy source={src} trail={[]} height={320} pick={{ at, center, onPick: q => { at = q; } }} /></Suspense></MapGuard>
+      : <div className="mut">The map needs signal (or this area saved). You can still type the altitude; the position can wait.</div>}
+    <div className="row" style={{ gap: 6, marginTop: 8 }}>
+      <button className="btn sm" disabled={!src} onClick={() => { if (at) { app.editDay(i, { lat: at.lat, lng: at.lng }); toast(`Position set for ${d.place || `day ${i + 1}`}.`); } sheet(null); }}><Ic n="ok" s={14} /> Use this spot</button>
+      {d.lat != null && <button className="btn sm ghost" onClick={() => { app.editDay(i, { lat: null, lng: null }); sheet(null); }}>Clear position</button>}
+      <button className="btn sm ghost" onClick={() => sheet(null)}>Cancel</button></div></div>);
+}
+const RealMapLazy = lazy(() => import('./RealMap'));
+
+/** A photo, made smaller on the phone first (max 1600 px, JPEG): fast to send, still readable. */
+async function shrink(f: File): Promise<{ mime: string; data: string }> {
+  const bmp = await createImageBitmap(f), k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d')!.drawImage(bmp, 0, 0, c.width, c.height);
+  return { mime: 'image/jpeg', data: c.toDataURL('image/jpeg', 0.85).split(',')[1] };
 }

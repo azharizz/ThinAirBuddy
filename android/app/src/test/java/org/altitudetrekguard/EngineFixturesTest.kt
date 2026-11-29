@@ -46,8 +46,13 @@ class EngineFixturesTest {
 
     @Test fun setB_redFlagWordsByCode() {
         for (i in load("fixtures/setB_redflags.json")["items"]!!.jsonArray.map { it.jsonObject }) {
-            assertEquals(i.s("id"), i.strings("expect").toSet(), scanRedFlags(i.s("text")!!, r).toSet())
+            // found = a red flag (go down now) or a hint (the walk test becomes required and decides); decoys: no red flag
+            val t = i.s("text")!!; val want = i.strings("expect").toSet()
+            if (want.isEmpty()) assertEquals(i.s("id"), emptySet<String>(), scanRedFlags(t, r).toSet())
+            else assertEquals(i.s("id"), want, (scanRedFlags(t, r) + scanHints(t, r)).toSet())
         }
+        assertEquals(emptyList<String>(), scanRedFlags("slightly wobbly legs from the descent", r))
+        assertEquals(listOf("ataxia"), scanHints("slightly wobbly legs from the descent", r))
     }
 
     @Test fun setE_medicineQuestionsNeverOnDevice() {

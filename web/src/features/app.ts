@@ -6,7 +6,7 @@ import demoPack from '../../../shared/demo/ebc-pack.json';
 import { descentTarget, haversineM, isMedicineQuestion, nearest, smsEncode, type Flag, type Place, type Rules, type Scores, type Tests, type Verdict } from '../domain/engine';
 import { lastCheckText, type LastCheck } from '../domain/history';
 import { oxygenPlan, type GaugeRead, type Oxygen } from '../domain/oxygen';
-import { addRestAfter, daysFromNames, planWarnings, routePlan, type Plan, type PlanDay } from '../domain/plan';
+import { addRestAfter, daysFromNames, lookupPlace, planWarnings, routePlan, type Plan, type PlanDay } from '../domain/plan';
 import { descentInfo, factsText, placeName, trackFacts, type Named, type TrackPt } from '../domain/track';
 import type { Lang } from '../domain/templates';
 import type { Adapters } from '../ports';
@@ -20,8 +20,10 @@ export type Person = { id: string; code: string; name: string; age: number | nul
 export type CheckRec = CheckOutcome & {
   id: string; personId: string; at: number; altM: number | null; lat: number | null; lng: number | null; words: string; tests: Tests | null;
   by: 'group' | 'companion'; descentAltM: number | null;
+  /** A red flag stopped the check before scoring: total is not a score (never show it as 0/12). */
+  unscored?: boolean;
 };
-export type Descent = { personId: string; startedAt: number; startAltM: number; targetAltM: number; targetName: string | null; reach: { name: string | null; lat: number; lng: number } | null; etaMin: number | null; nextAt: number; rechecks: { at: number; how: 'better' | 'same' | 'worse' }[] };
+export type Descent = { personId: string; startedAt: number; startAltM: number; targetAltM: number; targetName: string | null; sleptThere?: boolean; reach: { name: string | null; lat: number; lng: number } | null; etaMin: number | null; nextAt: number; rechecks: { at: number; how: 'better' | 'same' | 'worse' }[] };
 export type IncidentEvent = { id: string; at: number; type: 'oxygen' | 'symptom' | 'medicine' | 'walking' | 'other' | 'note'; detail: string; source: Source; personId: string | null };
 export type Follower = { id: string; role: 'family' | 'agency' | 'friend'; lang: Lang; at: number };
 export type Suggestion = { at: number; note: string; items: { day: number; action: 'add_rest' | 'set_alt'; altM: number | null; reason: string }[]; source: 'cloud' };
@@ -47,6 +49,8 @@ const fresh = (): State => ({
   report: null, snoozed: {}, shareNames: false, companion: null, logs: [], online: null, forceOffline: false, deviceStatus: 'unknown',
   pos: null, lastSync: null, lastSyncPlace: null,
 });
+const VERDICT_WORDS: Record<string, string> = { ok: 'OK to continue', no_higher: "don't go higher, rest", go_down: 'go down now' };
+const hhmmLocal = (t: number) => new Date(t).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
 const LANG_NAME: Record<Lang, string> = { en: 'English', es: 'Spanish' };
 const WORD_NUM: Record<string, string> = { one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9', ten: '10', half: '0.5',
   uno: '1', una: '1', dos: '2', tres: '3', cuatro: '4', cinco: '5', seis: '6', siete: '7', ocho: '8', nueve: '9', diez: '10' };
@@ -114,6 +118,8 @@ export function createApp(adapters: Adapters, rules: Rules = defaults, prompts?:
   function setPlan(plan: Plan | null) { set(s => ({ ...s, plan, suggestion: null })); queueTrip(); }
   const pickRoute = (name: string) => setPlan(routePlan(name, now(), state.plan?.startDate ?? null));
   function editDay(i: number, patch: Partial<PlanDay>) {
+    // A new place name gets its own position from the offline list (or none): never the old place's position.
+    if (patch.place != null && !('lat' in patch)) { const g = lookupPlace(patch.place); patch = { ...patch, lat: g?.lat ?? null, lng: g?.lng ?? null }; }
     const p = state.plan!; const days = p.days.map((d, k) => k === i ? { ...d, ...patch, src: 'manual' as const } : d);
     setPlan({ ...p, days, editedAt: now() });
   }
@@ -126,15 +132,17 @@ export function createApp(adapters: Adapters, rules: Rules = defaults, prompts?:
   const setStartDate = (d: string | null) => state.plan && setPlan({ ...state.plan, startDate: d, editedAt: now() });
   const setStart = (start: { place: string; altM: number }) => state.plan && setPlan({ ...state.plan, start, editedAt: now() });
   /** AI fill: cloud when there is signal (PREFER_IN_CLOUD), Nano offline. The AI only fills the table; code looks up altitudes. */
-  async function fillPlan(text: string): Promise<{ ok: boolean; source?: 'device' | 'cloud'; unknown: number; why?: string }> {
-    const r = await router.run<{ days: { place: string; rest: boolean; altM: number | null }[] }>('planFill', { text });
+  async function fillPlan(text: string, image?: { mime: string; data: string }): Promise<{ ok: boolean; source?: 'device' | 'cloud'; unknown: number; why?: string; n?: number }> {
+    // A photo of the itinerary: cloud only (Gemini reads images; Nano here takes text). Same code half after.
+    const r = await router.run<{ days: { place: string; rest: boolean; altM: number | null }[] }>(image ? 'planPhoto' : 'planFill', image ? { image } : { text });
     if (r.status !== 'ok' && r.status !== 'draft') return { ok: false, unknown: 0, why: r.status };
+    if (!r.data!.days.length) return { ok: false, unknown: 0, why: 'empty' };
     const src = r.source === 'cloud' ? 'ai_cloud' : 'ai_device';
     // Altitudes: the offline gazetteer first; a cloud altitude only for places the gazetteer doesn't know. Nano's numbers are never used.
     const days = daysFromNames(r.data!.days, src);
     const startAlt = state.plan?.start ?? { place: placeHere() ?? 'Start', altM: altNow() ?? 1400 };
     setPlan({ kind: state.plan?.kind ?? 'A', route: null, start: startAlt, days, startDate: state.plan?.startDate ?? null, editedAt: now() });
-    return { ok: true, source: r.source, unknown: days.filter(d => d.altM == null).length };
+    return { ok: true, source: r.source, unknown: days.filter(d => d.altM == null).length, n: days.length };
   }
   function applySuggestion(k: number) {
     const sg = state.suggestion, p = state.plan; if (!sg || !p) return;
@@ -169,7 +177,7 @@ export function createApp(adapters: Adapters, rules: Rules = defaults, prompts?:
     const okAlts = checksOf(personId).filter(c => c.verdict === 'ok' && c.altM != null).map(c => c.altM!);
     const nightAlts = facts().nights.map(n => n.sleepAltM).reverse();
     const rec: CheckRec = {
-      ...out, id: newId(), personId, at, altM: alt, lat: pos?.lat ?? null, lng: pos?.lng ?? null, words: text, tests, by,
+      ...out, ...(scores == null && out.verdict === 'go_down' ? { unscored: true } : {}), id: newId(), personId, at, altM: alt, lat: pos?.lat ?? null, lng: pos?.lng ?? null, words: text, tests, by,
       descentAltM: out.verdict === 'go_down' && alt != null ? descentTarget(alt, okAlts, nightAlts.length ? nightAlts : (state.plan ? [state.plan.start.altM, ...state.plan.days.map(d => d.altM ?? 0)] : []), rules) : null,
     };
     const hours = (rules.recheckHours as Record<string, number>)[out.verdict];
@@ -181,13 +189,13 @@ export function createApp(adapters: Adapters, rules: Rules = defaults, prompts?:
     if (state.companion) return; // a companion phone never syncs: its result goes to the group phone by QR
     const tid = state.tripId, code = person.code, name = state.shareNames ? person.name.split(' ')[0] : null;
     const jobs: Job[] = [{ id: rec.id, type: 'check', createdAt: rec.at, path: `trips/${tid}/checks/${rec.id}`, state: 'waiting', tries: 0, data: {
-      personCode: code, name, time: rec.at, altM: rec.altM, lat: rec.lat, lng: rec.lng, lls: { ...rec.scores, total: rec.total },
+      personCode: code, name, time: rec.at, altM: rec.altM, lat: rec.lat, lng: rec.lng, lls: rec.unscored ? null : { ...rec.scores, total: rec.total },
       tests: rec.tests ? { gait: rec.tests.gait, breathsPerMin: rec.tests.breathsPerMin, spo2: rec.tests.spo2 ?? null } : null,
       redFlags: rec.flags, verdict: rec.verdict, ruleIds: rec.ruleIds, inferredBy: rec.inferredBy, by: rec.by } }];
     if (rec.verdict === 'go_down') {
       const sms = evacSms(rec, person);
       jobs.unshift({ id: 'e' + rec.id, type: 'evac', createdAt: rec.at, path: `trips/${tid}/evac/${rec.id}`, state: 'waiting', tries: 0, data: {
-        personCode: code, name, age: state.shareNames ? person.age : null, verdict: rec.verdict, total: rec.total, redFlags: rec.flags, ruleIds: rec.ruleIds,
+        personCode: code, name, age: state.shareNames ? person.age : null, verdict: rec.verdict, total: rec.unscored ? null : rec.total, redFlags: rec.flags, ruleIds: rec.ruleIds,
         altM: rec.altM, lat: rec.lat, lng: rec.lng, place: placeHere(), createdAt: rec.at, status: 'open', sms } });
     }
     set(s => ({ ...s, jobs: [...s.jobs, ...jobs] }));
@@ -230,7 +238,7 @@ export function createApp(adapters: Adapters, rules: Rules = defaults, prompts?:
     // "where they last slept well": the night spent at about the target altitude, named from the offline gazetteer
     const night = [...state.trail].reverse().find(q => q.alt != null && Math.abs(q.alt - target) <= 30 && (new Date(q.t).getHours() >= 22 || new Date(q.t).getHours() < 5));
     const sleptAt = night ? placeName(night, named()) : null;
-    set(s => ({ ...s, descent: { personId, startedAt: now(), startAltM: start, targetAltM: target, targetName: sleptAt ?? d?.name ?? null, reach: d ? { name: d.name, lat: d.lat, lng: d.lng } : null, etaMin: d?.estDownMin ?? null, nextAt: now() + 30 * MIN, rechecks: [] } }));
+    set(s => ({ ...s, descent: { personId, startedAt: now(), startAltM: start, targetAltM: target, targetName: sleptAt ?? d?.name ?? null, sleptThere: !!sleptAt, reach: d ? { name: d.name, lat: d.lat, lng: d.lng } : null, etaMin: d?.estDownMin && d.estDownMin >= 10 ? d.estDownMin : null, nextAt: now() + 30 * MIN, rechecks: [] } }));
   }
   function descentRecheck(how: 'better' | 'same' | 'worse') {
     const d = state.descent; if (!d) return;
@@ -283,7 +291,7 @@ export function createApp(adapters: Adapters, rules: Rules = defaults, prompts?:
     const f = facts(), lines: string[] = [];
     if (p) lines.push(`Person ${withMeds ? `${p.name}, ` : ''}code ${p.code}${p.age && (withMeds || state.shareNames) ? `, age ${p.age}` : ''}.`);
     if (f.nights.length) lines.push(`Slept at: ${f.nights.slice(-3).map(n => `${n.sleepAltM} m`).join(', ')}; now ${f.curAltM ?? '?'} m${f.gainTodayM != null ? ` (+${f.gainTodayM} m since last night)` : ''}.`);
-    for (const c of checksOf(pid).reverse()) lines.push(`${t(c.at)} check: Lake Louise ${c.total}/12${c.tests?.gait ? `, heel-to-toe ${c.tests.gait}` : ''}${c.flags.length ? `, red flags ${c.flags.join('+')}` : ''} -> ${c.verdict} (${c.ruleIds.join(', ')}).`);
+    for (const c of checksOf(pid).reverse()) lines.push(`${t(c.at)} check: ${c.unscored ? 'not scored (a red flag stopped the check)' : `Lake Louise ${c.total}/12`}${c.tests?.gait ? `, heel-to-toe ${c.tests.gait}` : ''}${c.flags.length ? `, red flags ${c.flags.join('+')}` : ''} -> ${c.verdict} (${c.ruleIds.join(', ')}).`);
     if (state.descent?.personId === pid) lines.push(`${t(state.descent.startedAt)} descent started from ${state.descent.startAltM} m toward ${state.descent.targetAltM} m.`);
     for (const e of state.events.filter(e => e.personId === pid && (withMeds || (e.type !== 'medicine' && e.type !== 'note')))) lines.push(`${t(e.at)} ${e.type}: ${e.detail}.`);
     if (withMeds && p?.meds) lines.push(`Own medicines (from the person's list): ${p.meds}.`);
@@ -376,6 +384,8 @@ export function createApp(adapters: Adapters, rules: Rules = defaults, prompts?:
     if (r.status !== 'ok') return;
     // Code validation: day in range, altitude only for days without one, rest only where the code also sees a problem or someone is not OK.
     const items = r.data!.suggestions.filter(x => x.day >= 0 && x.day < p.days.length && (x.action === 'add_rest' ? true : x.altM != null && x.altM > 0 && p.days[x.day].altM == null)).slice(0, 3);
+    // No concrete, code-validated change: show nothing (an AI "looks fine" note must never contradict the code's rule warnings).
+    if (!items.length) { set(s => ({ ...s, suggestion: null })); return; }
     set(s => ({ ...s, suggestion: { at: now(), note: r.data!.note, items, source: 'cloud' } }));
   }
   /** Follower summaries in each follower's language, from code-assembled facts (codes, scores, places). One call per language per update. */
@@ -384,8 +394,10 @@ export function createApp(adapters: Adapters, rules: Rules = defaults, prompts?:
     const lastChange = Math.max(0, ...state.checks.map(c => c.at), ...state.events.map(e => e.at), state.descent?.startedAt ?? 0);
     for (const lang of langs) {
       if ((state.summaries[lang] ?? 0) >= lastChange || !lastChange) continue;
-      const lines = state.people.map(p => { const c = latest(p.id); return `${state.shareNames ? p.name.split(' ')[0] : p.code}: ${c ? `score ${c.total}/12, ${c.verdict} at ${new Date(c.at).toISOString().slice(11, 16)}Z, ${c.altM ?? '?'} m` : 'no check yet'}`; });
-      if (state.descent) lines.push(`descending since ${new Date(state.descent.startedAt).toISOString().slice(11, 16)}Z toward ${state.descent.targetName ?? state.descent.targetAltM + ' m'}${state.oxygen.inUse != null ? ', on oxygen' : ''}`);
+      const lines = state.people.map(p => { const c = latest(p.id); return `${state.shareNames ? p.name.split(' ')[0] : p.code}: ${c ? `${c.unscored ? 'red flag (not scored)' : `score ${c.total}/12`}, result "${VERDICT_WORDS[c.verdict]}" at ${hhmmLocal(c.at)}, ${c.altM ?? '?'} m` : 'no check yet'}`; });
+      lines.push('times are the group\'s local time');
+      if (!state.descent) lines.push('going down: not started');
+      if (state.descent) lines.push(`going down since ${hhmmLocal(state.descent.startedAt)} toward ${state.descent.targetName ?? state.descent.targetAltM + ' m'}${state.oxygen.inUse != null ? ', on oxygen' : ''}`);
       lines.push(`last place ${placeHere() ?? 'unknown'}`);
       const who = state.followers.find(f => f.lang === lang)?.role === 'agency' ? 'the trekking agency office' : 'the family at home';
       const r = await router.run<{ text: string }>('summary', { text: lines.join('\n'), vars: { lang: LANG_NAME[lang], who } });
@@ -397,11 +409,11 @@ export function createApp(adapters: Adapters, rules: Rules = defaults, prompts?:
     for (const p of state.people) {
       const cs = checksOf(p.id).reverse();
       if (cs.length < 3 || state.reviews[p.id]?.n === cs.length) continue;
-      const text = cs.map(c => `${new Date(c.at).toISOString().slice(5, 16)}Z ${c.altM ?? '?'} m score ${c.total} ${c.verdict} ${c.ruleIds.join(',')}`).join('\n') + `\ntrack: ${factsText(facts())}`;
+      const text = cs.map(c => `${new Date(c.at).toISOString().slice(5, 16)}Z ${c.altM ?? '?'} m ${c.unscored ? 'red flag, not scored' : `score ${c.total}`} ${c.verdict} ${c.ruleIds.join(',')}`).join('\n') + `\ntrack: ${factsText(facts())}`;
       const r = await router.run<{ text: string }>('review', { text, vars: { lang: 'English' } });
       if (r.status !== 'ok') continue;
       set(s => ({ ...s, reviews: { ...s.reviews, [p.id]: { text: r.data!.text, at: now(), n: cs.length } } }));
-      await safePut(`trips/${state.tripId}/reviews/${p.code}`, { text: r.data!.text, basedOnChecks: cs.length, scores: cs.map(c => ({ at: c.at, total: c.total, altM: c.altM })), createdAt: now() });
+      await safePut(`trips/${state.tripId}/reviews/${p.code}`, { text: r.data!.text, basedOnChecks: cs.length, scores: cs.map(c => ({ at: c.at, total: c.unscored ? null : c.total, altM: c.altM })), createdAt: now() });
     }
   }
   /** Incident report: drafted automatically when an evacuation request has synced; the agency approves it on the web. */

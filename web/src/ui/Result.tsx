@@ -2,7 +2,7 @@
 // what happens next (alarm set / request queued or sent), the rule that fired, the history chart, plain words + read aloud.
 import { template } from '../domain/templates';
 import { HistChart } from './charts';
-import { Badge, go, Hd, hhmm, Ic, speak, Tile, useApp, VERDICT } from './kit';
+import { Badge, go, Hd, hhmm, Ic, scoreText, speak, Tile, useApp, VERDICT } from './kit';
 import { Mascot } from './Mascot';
 
 export function Result({ checkId }: { checkId: string }) {
@@ -18,7 +18,7 @@ export function Result({ checkId }: { checkId: string }) {
   const enT = template(c.verdict, 'en');
   return <>
     <div className={`verdict ${c.verdict}`}><Mascot mood={c.verdict === 'ok' ? 'happy' : c.verdict === 'no_higher' ? 'worried' : 'alarm'} size={84} radius={24} className="mascot" /><div className="big">{VERDICT[c.verdict]}</div><div>{sub}</div>
-      <div style={{ marginTop: 8 }}><span className="chipx" style={{ background: '#00000030', color: '#fff' }}>{n} · score {c.total}/12</span></div></div>
+      <div style={{ marginTop: 8 }}><span className="chipx" style={{ background: '#00000030', color: '#fff' }}>{n} · {scoreText(c)}</span></div></div>
     <div className="nextrow">{c.verdict === 'no_higher' ? <><Tile n="bell" c="t-night" sm /><div><b>Alarm set · re-check {p.nextCheckAt ? hhmm(p.nextCheckAt) : 'in 4 h'}</b><div className="mut">rings even if nobody remembers</div></div></>
       : c.verdict === 'go_down' ? <><Tile n="send" c="t-down" sm /><div><b>Evacuation request {s.companion ? 'goes to your guide by QR' : sent ? 'sent' : 'queued'}</b><div className="mut">{s.companion ? 'show your result to the group phone' : sent ? 'agency and family see it now' : 'sends by itself at the first signal, before anything else'}</div></div></>
       : <><Tile n="clock" c="t-done" sm /><div><b>Next check: this evening</b><div className="mut">or any time someone feels worse</div></div></>}</div>

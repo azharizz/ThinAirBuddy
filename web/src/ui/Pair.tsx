@@ -2,7 +2,7 @@
 // (who has which device + one action each), who follows and what they have received. No accounts.
 import { useEffect, useRef, useState } from 'react';
 import { decode, encodeJoin, followUrl } from '../features/pairing';
-import { Av, go, Hd, hhmm, Ic, Qr, sheet, toast, useApp } from './kit';
+import { Av, go, Hd, hhmm, Ic, Qr, scoreText, sheet, toast, useApp } from './kit';
 
 export function Pair() {
   const [app, s] = useApp();
@@ -31,13 +31,13 @@ export function Pair() {
       <div className="flow"><Node i="phone" c="t-dev" t="Own phones" sub={comp.length ? `${comp.filter(p => p.paired).length}/${comp.length} paired` : 'none'} /><Link ok={comp.some(p => p.paired)} t="QR · offline" />
         <Node i="phone" c="t-check" t="This phone" sub="group leader" /><Link ok={online && nf > 0} t={online ? 'signal' : 'needs signal'} />
         <Node i="laptop" c="t-cloud" t="Family + agency" sub={nf ? `${nf} following` : 'none yet'} /></div>
-      <div className="mut" style={{ marginTop: 6 }}>{waiting ? <b style={{ color: 'var(--a-ink)' }}>{waiting} update{waiting > 1 ? 's' : ''} waiting: sends by itself at the next signal.</b> : sent || s.lastSync ? `All sent. Last at ${s.lastSync ? hhmm(s.lastSync) : '?'}${s.lastSyncPlace ? `, ${s.lastSyncPlace}` : ''}.` : 'Nothing to send yet.'}</div></div>
+      <div className="mut" style={{ marginTop: 6 }}>{waiting ? <b style={{ color: 'var(--a-ink)' }}>{waiting} update{waiting > 1 ? 's' : ''} waiting: sends by itself at the next signal.</b> : sent ? `All sent. Last at ${s.lastSync ? hhmm(s.lastSync) : '?'}${s.lastSyncPlace ? `, ${s.lastSyncPlace}` : ''}.` : 'Nothing to send yet.'}</div></div>
     <h3 style={{ margin: '4px 2px 8px' }}>Your group · {s.people.length}</h3>
     {s.people.map(p => { const c = app.latest(p.id);
       return <div className="mem" key={p.id}><Av p={p} v={c?.verdict} s={40} /><div className="grow"><div className="row" style={{ gap: 6, flexWrap: 'wrap' }}><b>{p.name}</b>
         {p.device === 'this' ? <span className="dv2 me"><Ic n="phone" s={11} w={2.6} /> this phone · leader</span> : p.device === 'none' ? <span className="dv2"><Ic n="users" s={11} w={2.6} /> no phone · you check them</span>
           : p.paired ? <span className="dv2 ok"><Ic n="phone" s={11} w={2.6} /> own phone · paired</span> : <span className="dv2 no"><Ic n="phone" s={11} w={2.6} /> own phone · not paired</span>}</div>
-        <div className="mut">{c ? `${c.by === 'companion' ? 'self-check' : 'last check'} ${hhmm(c.at)} · score ${c.total}/12` : 'no check yet'}</div></div>
+        <div className="mut">{c ? `${c.by === 'companion' ? 'self-check' : 'last check'} ${hhmm(c.at)} · ${scoreText(c)}` : 'no check yet'}</div></div>
         {p.device === 'companion' && (p.paired ? <button className="btn sm ghost" onClick={() => sheet(<Scanner />)}><Ic n="qr" s={14} /> Scan result</button> : <button className="btn sm" onClick={() => showJoin(p.id)}><Ic n="qr" s={14} /> Pair</button>)}
       </div>; })}
     {!s.people.length && <div className="mem"><span className="tile t-mute"><Ic n="users" s={17} /></span><div className="grow mut">Add the people with you in Plan.</div><button className="btn sm" onClick={() => go('#/plan/people')}>Add</button></div>}
@@ -50,7 +50,6 @@ export function Pair() {
       <button className="btn sm ghost" onClick={() => sheet(<Scanner />)}><Ic n="camera" s={14} /> Scan (result or plan)</button></div>
     <div className="card flat"><label className="row" style={{ gap: 8 }}><input type="checkbox" checked={s.shareNames} onChange={e => app.setShareNames(e.target.checked)} /><span className="grow"><b>Show first names to followers</b><div className="mut">Off: followers see person codes (P1, P2…).</div></span></label>
       <div className="mut" style={{ marginTop: 6 }}><b style={{ color: 'var(--ink)' }}>Followers see</b> scores, last position, evacuation requests. <b style={{ color: 'var(--ink)' }}>Never</b> medicines, people's own words or the GPS trail.</div></div>
-    <div className="card flat"><Hd n="link" c="t-mute" title="Later" sub="not in the hackathon build" /><div className="mut">Auto-sync by Bluetooth (Nearby Connections) · SpO₂ / heart rate from a watch (Health Connect)</div></div>
   </>;
 }
 

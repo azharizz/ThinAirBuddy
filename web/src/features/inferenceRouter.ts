@@ -15,7 +15,7 @@ export type RouterRules = {
 /** Why a call ran where it ran: shown in "Where AI ran". */
 export type Why = 'private' | 'cloud_first' | 'offline_device' | 'needs_cloud' | 'device_slow' | 'cloud_slow' | 'too_big' | 'no_signal' | 'no_device' | 'cloud_fallback';
 export type RunLog = { task: string; status: RouteStatus; source: 'device' | 'cloud' | null; why: Why; ms: number; at: number };
-type Input = { text?: string; vars?: Record<string, string>; location?: { lat: number; lng: number } };
+type Input = { text?: string; vars?: Record<string, string>; location?: { lat: number; lng: number }; image?: { mime: string; data: string } };
 
 class Timeout extends Error {}
 const withTimeout = <T,>(p: Promise<T>, ms: number) =>
@@ -36,16 +36,17 @@ export function createInferenceRouter(inference: InferencePort, rules: RouterRul
     const prompt = buildPrompt(task, input.vars);
     const grounding = policy.grounding === 'maps' || policy.grounding === 'search' ? (policy.grounding as 'maps' | 'search') : undefined;
     const isDevice = mode === 'only_on_device' || mode === 'prefer_on_device';
-    const req = { task, prompt, text: input.text, schema: SCHEMAS[policy.schema], mode, model: rules.models[policy.model], grounding, location: input.location };
-    // The model is still loading: wait for it (loading doesn't count), but at most one device timeout. A model that
-    // is still not ready by then is stuck: fail now so the person gets the tap form, not a long wait.
-    if (isDevice && warming && !(await Promise.race([warming.then(() => true), new Promise<boolean>(ok => setTimeout(() => ok(false), rules.timeouts.deviceMs))])))
+    const req = { task, prompt, text: input.text, schema: SCHEMAS[policy.schema], mode, model: rules.models[policy.model], grounding, location: input.location, image: input.image };
+    // The model is still loading (cold start ~8 s, measured): wait for it, as long as the warm-up's own cap (3 device
+    // timeouts). Loading doesn't count toward the call's timeout. A model still not ready by then is stuck: tap form.
+    if (isDevice && warming && !(await Promise.race([warming.then(() => true), new Promise<boolean>(ok => setTimeout(() => ok(false), rules.timeouts.deviceMs * 3))])))
       throw new Timeout();
-    try { return await withTimeout(inference.generate(req), isDevice ? rules.timeouts.deviceMs : rules.timeouts.cloudMs); }
+    const cloudMs = input.image ? rules.timeouts.cloudMs * 3 : rules.timeouts.cloudMs; // reading a photo takes longer
+    try { return await withTimeout(inference.generate(req), isDevice ? rules.timeouts.deviceMs : cloudMs); }
     catch (e) {
       // Overloaded primary cloud model -> the lite model.
       const backup = rules.models.cloudLite;
-      if (!isDevice && !(e instanceof Timeout) && req.model !== backup) return withTimeout(inference.generate({ ...req, model: backup }), rules.timeouts.cloudMs);
+      if (!isDevice && !(e instanceof Timeout) && req.model !== backup) return withTimeout(inference.generate({ ...req, model: backup }), cloudMs);
       throw e;
     }
   }

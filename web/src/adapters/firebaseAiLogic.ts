@@ -1,6 +1,6 @@
 // The only AI adapter: Firebase AI Logic hybrid inference (Gemini Nano on device, Gemini in the cloud). Reused from Nobody Missing.
 import type { FirebaseApp } from 'firebase/app';
-import { getAI, getGenerativeModel, GoogleAIBackend, InferenceSource } from 'firebase/ai';
+import { getAI, getGenerativeModel, GoogleAIBackend, InferenceSource, type Part } from 'firebase/ai';
 import { forCloud } from '../domain/validate';
 import type { InferencePort, InferenceRequest, InferenceResult } from '../ports';
 
@@ -38,7 +38,8 @@ export class FirebaseAiLogicInference implements InferencePort {
       },
     } as any);
     let response;
-    try { ({ response } = await model.generateContent(r.text ? `${r.prompt}\n\n${r.text}` : r.prompt)); }
+    const prompt = r.text ? `${r.prompt}\n\n${r.text}` : r.prompt;
+    try { ({ response } = await model.generateContent(r.image ? [prompt, { inlineData: { mimeType: r.image.mime, data: r.image.data } } as Part] : prompt)); }
     catch (e) {
       // Free (Spark) plan: Google Maps / Search grounding is not included (429). Ask the same model without the
       // tool: a plain answer with no sources, which the app shows as "no sources".

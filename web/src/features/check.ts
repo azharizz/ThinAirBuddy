@@ -3,7 +3,7 @@
 //   1. extract  (Nano, on-device only)      -> scores + hints
 //   2. followup (Nano, only if "unclear")   -> one question, answered by TAPS (no extra AI call)
 //   3. explain  (Nano, ONLY_ON_DEVICE)      -> plain words; template text if slow/missing (never the cloud: health text)
-import { decideVerdict, needTests, scanRedFlags, testFlags, ZERO, type Flag, type Prev, type Rules, type Scores, type Tests } from '../domain/engine';
+import { decideVerdict, needTests, scanHints, scanRedFlags, testFlags, ZERO, type Flag, type Prev, type Rules, type Scores, type Tests } from '../domain/engine';
 import { FOLLOWUP_FALLBACK, template, type Lang } from '../domain/templates';
 import type { InferenceRouter } from './inferenceRouter';
 
@@ -23,13 +23,14 @@ const madeCall = (s: string) => !['no_device', 'queued', 'blocked'].includes(s);
 
 /** context: the last check + ~150-token track facts (code-made), so "worse than before" is understood. Never names. */
 export async function analyzeWords(text: string, lang: Lang, router: InferenceRouter, rules: Rules, context = 'no earlier check'): Promise<WordsResult> {
-  const codeFlags = scanRedFlags(text, rules);
-  const base = { codeFlags, hints: [] as Flag[], followup: null, needTests: false };
+  const codeFlags = scanRedFlags(text, rules), codeHints = scanHints(text, rules);
+  const base = { codeFlags, hints: codeHints, followup: null, needTests: codeHints.length > 0 };
   if (codeFlags.length) return { ...base, scores: null, source: 'code', needForm: false, calls: 0 };
 
   const r = await router.run<Scores & { hints: Flag[]; unclear: boolean }>('extract', { text, vars: { context } });
   if (r.status !== 'ok' && r.status !== 'draft') return { ...base, scores: null, source: 'form', needForm: true, calls: madeCall(r.status) ? 1 : 0 };
-  const { headache, gi, fatigue, dizziness, hints, unclear } = r.data!;
+  const { headache, gi, fatigue, dizziness, hints: aiHints, unclear } = r.data!;
+  const hints = [...new Set([...codeHints, ...(aiHints ?? [])])];
   const scores = { headache, gi, fatigue, dizziness };
   let followup: WordsResult['followup'] = null, calls = 1;
   if (unclear) {

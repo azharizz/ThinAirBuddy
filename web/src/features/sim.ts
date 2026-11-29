@@ -133,6 +133,15 @@ export function walkTo(app: App, to: Stop, onDone: () => void): () => void {
   return () => clearInterval(t);
 }
 /** Teleport (a jeep, a cable car): one fix, no walking. The glitch filter would drop it from real GPS. */
+/** Too far to walk in a day (> 25 km straight line, e.g. Kathmandu -> Lukla): the group flies or drives. */
+export const tooFarToWalk = (from: Stop | null, to: Stop) => !!from && haversineM(from, to) > 25_000;
+/** A flight or jeep leg: leaves in the morning, about 3 h door to door, one fix on arrival. */
+export function travelTo(app: App, to: Stop) {
+  const h = new Date(app.now()).getHours();
+  if (h < 6 || h >= 15) jumpTo(app, 7);
+  advance(app, 3 * H);
+  teleport(app, to);
+}
 export const teleport = (app: App, s: Stop) => { setGpsSimulated(app, true); fix(app, s, false); advance(app, 20 * MIN); fix(app, s); };
 
 // ---------- weather ----------
@@ -160,7 +169,8 @@ export function gaugeAfter30(app: App, factor = 1) {
 // ---------- what a person says: typed here, it reaches the Check screen as if spoken into the mic ----------
 let pendingSay: { personId: string; text: string } | null = null;
 export function takeSay(personId: string) { const p = pendingSay; if (p?.personId !== personId) return null; pendingSay = null; return p.text; }
-export const say = (personId: string, text: string) => { pendingSay = { personId, text }; return `#/check/${personId}`; };
+/** Also tells an already-open Check screen (same page: no navigation happens). */
+export const say = (personId: string, text: string) => { pendingSay = { personId, text }; setTimeout(() => dispatchEvent(new Event('sim-say'))); return `#/check/${personId}`; };
 
 // ---------- setup, in the order a real group does it (each step calls the same app function as the real screen) ----------
 /** A brand-new install, in every tab of this browser: all saved app data (trip, people, checks, track, outbox, simulated

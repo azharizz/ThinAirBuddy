@@ -12,7 +12,10 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@protomaps/basemaps": "^5.7.2",
     "firebase": "^13.4.0",
+    "maplibre-gl": "^6.20.0",
+    "pmtiles": "^4.5.0",
     "qrcode-generator": "^2.0.4",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

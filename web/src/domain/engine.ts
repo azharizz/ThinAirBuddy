@@ -37,6 +37,13 @@ export function scanRedFlags(text: string, r: Rules = defaults): Flag[] {
     .filter(([, phrases]) => phrases.some(p => findPhrase(t, p, r.negations))).map(([f]) => f);
 }
 
+/** Ambiguous words ("wobbly legs", "stumbling over rocks"): never a red flag by themselves, they make the walk test required. */
+export function scanHints(text: string, r: Rules = defaults): Flag[] {
+  const t = normalize(text);
+  return (Object.entries(r.redFlagHintKeywords) as [string, string[] | string][]).filter(([k]) => k !== '_about')
+    .filter(([, phrases]) => (phrases as string[]).some(p => findPhrase(t, p, r.negations))).map(([f]) => f as Flag);
+}
+
 /** 2018 Lake Louise AMS score: AMS = total >= 3 including >= 1 point of headache. */
 export function lls(s: Scores, r: Rules = defaults): { total: number; ams: boolean; band: Band } {
   const total = s.headache + s.gi + s.fatigue + s.dizziness;

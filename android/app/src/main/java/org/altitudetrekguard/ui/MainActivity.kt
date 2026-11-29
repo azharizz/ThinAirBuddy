@@ -151,7 +151,7 @@ private fun Root(app: AtgApp) {
     if (picker) AlertDialog(onDismissRequest = { picker = false }, confirmButton = { TextButton({ picker = false; go("plan") }) { Text("Add a person") } }, dismissButton = { TextButton({ picker = false }) { Text("Cancel") } },
         title = { Text("Who are you checking?") }, text = { Column { Mu("Anyone can check anyone: the sick person can't judge themselves.")
             trek.state.people.forEach { p -> val c = trek.latest(p.id); Row(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(14.dp)).background(Bg).clickable { picker = false; go("check:${p.id}") }.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Avatar(p, c?.verdict, 30.dp); Spacer(Modifier.width(8.dp)); Column { T(p.name, 15, FontWeight.Bold); Mu(c?.let { "Last: ${hhmm(it.at)} · score ${it.total}/12" } ?: "no check yet") } } } } })
+                Avatar(p, c?.verdict, 30.dp); Spacer(Modifier.width(8.dp)); Column { T(p.name, 15, FontWeight.Bold); Mu(c?.let { "Last: ${hhmm(it.at)} · ${it.scoreText()}" } ?: "no check yet") } } } } })
 }
 
 // ---------- ② Today ----------
@@ -183,7 +183,7 @@ private fun TodayScreen(trek: TrekApp, demo: Boolean, go: (String) -> Unit) {
                 Row(Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(16.dp)).background(Bg).clickable { go("check:${p.id}") }.padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
                     Avatar(p, c?.verdict, 30.dp); Spacer(Modifier.width(9.dp))
                     Column(Modifier.weight(1f)) { T("${p.name}${p.age?.let { "  $it" } ?: ""}", 15, FontWeight.Bold)
-                        Row(verticalAlignment = Alignment.CenterVertically) { if (d?.kind == "in_person") T("Self-check ${c?.total}/12: check in person", 12, FontWeight.Bold, A) else if (d != null) T("Due now" + (c?.let { " · last ${hhmm(it.at)}" } ?: ""), 12, FontWeight.Bold, Cloud) else Mu(c?.let { "checked ${hhmm(it.at)} · score ${it.total}/12" } ?: "no check yet")
+                        Row(verticalAlignment = Alignment.CenterVertically) { if (d?.kind == "in_person") T("Self-check ${c?.total}/12: check in person", 12, FontWeight.Bold, A) else if (d != null) T("Due now" + (c?.let { " · last ${hhmm(it.at)}" } ?: ""), 12, FontWeight.Bold, Cloud) else Mu(c?.let { "checked ${hhmm(it.at)} · ${it.scoreText()}" } ?: "no check yet")
                             Spark(trek.checksOf(p.id).reversed().map { it.total }) } }
                     T("›", 20, c = Mut) } }
             if (st.id == "evening" && s.people.isEmpty()) SmallBtn("Add the people with you") { go("plan") }
@@ -336,13 +336,13 @@ private fun CheckScreen(trek: TrekApp, personId: String, demo: Boolean, done: (S
     var bpm by remember { mutableStateOf<Int?>(null) }; var counting by remember { mutableStateOf(false) }; var breaths by remember { mutableIntStateOf(0) }; var left by remember { mutableIntStateOf(0) }
     val inPerson = dueNow(trek).firstOrNull { it.kind == "in_person" && it.person?.id == p.id }
     val speech = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { r -> r.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.let { text = it } }
-    fun finish(wr: WordsResult, sc: Scores, withTests: Boolean) { busy = true; scope.launch {
+    fun finish(wr: WordsResult, sc: Scores?, withTests: Boolean) { busy = true; scope.launch {
         val rec = trek.finish(p.id, wr, sc, if (withTests) Tests(gait, bpm, emptyList(), spo2.toIntOrNull()?.takeIf { it in 50..100 }) else null, said ?: "")
         done(rec.id) } }
     fun hear(t0: String) { val t = t0.trim(); if (t.isEmpty()) return
         if (trek.isMedQ(t)) { trek.askMedicine(t, lang); text = ""; note = if (lang == "es") "Pregunta a un médico o a tu guía primero. Lo buscaré bien cuando haya señal." else "Ask a doctor or your guide first. I'll look it up properly when there's signal."; return }
         busy = true; said = t; scope.launch { val r = trek.words(p.id, t, lang); w = r; busy = false
-            if (r.codeFlags.isNotEmpty()) { finish(r, Scores.ZERO, false); return@launch }
+            if (r.codeFlags.isNotEmpty()) { finish(r, null, false); return@launch }
             x = r.scores ?: Scores.ZERO; follow = r.followup; if (r.needForm) note = "No on-device AI for these words: tap each symptom (same score, no AI)." } }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(bottom = 8.dp)) { Avatar(p, trek.latest(p.id)?.verdict, 46.dp); Spacer(Modifier.width(10.dp))
         Column { T("${p.name}${p.age?.let { ", $it" } ?: ""}", 20, FontWeight.Black); Row(verticalAlignment = Alignment.CenterVertically) { Mu(if (lang == "es") "speaks Spanish · history" else "English · history"); Spark(trek.checksOf(p.id).reversed().map { it.total }) } } }
@@ -395,7 +395,7 @@ private fun ResultScreen(trek: TrekApp, id: String, demo: Boolean, voice: Voice,
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).background(Brush.verticalGradient(when (c.verdict) { "ok" -> listOf(Color(0xFF2BB673), Color(0xFF1B8A54)); "no_higher" -> listOf(Color(0xFFF3A83A), Color(0xFFD97E05)); else -> listOf(Color(0xFFE5503F), Color(0xFFB8271D)) })).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Mascot(80.dp); T(VERDICT[c.verdict]!!, 28, FontWeight.Black, Color.White)
         T(when (c.verdict) { "ok" -> "Keep drinking. Check again this evening, or any time someone feels worse."; "no_higher" -> "Rest here, drink, no alcohol. Re-check in 4 h: alarm set, even at night."; else -> "Don't wait for morning. Don't let ${p.name} go alone." }, 14, c = Color.White, align = TextAlign.Center)
-        T("${p.name} · score ${c.total}/12", 12, FontWeight.ExtraBold, Color.White, Modifier.padding(top = 8.dp).clip(RoundedCornerShape(50)).background(Color(0x30FFFFFF)).padding(horizontal = 9.dp, vertical = 4.dp)) }
+        T("${p.name} · ${c.scoreText()}", 12, FontWeight.ExtraBold, Color.White, Modifier.padding(top = 8.dp).clip(RoundedCornerShape(50)).background(Color(0x30FFFFFF)).padding(horizontal = 9.dp, vertical = 4.dp)) }
     val evac = trek.state.jobs.firstOrNull { it.id == "e" + c.id }
     CardBox { T(when (c.verdict) { "no_higher" -> "Alarm set · re-check ${p.nextCheckAt?.let { hhmm(it) } ?: "in 4 h"}"; "go_down" -> "Evacuation request ${if (evac == null || evac.state == "sent") "sent" else "queued: sends by itself at the first signal, before anything else"}"; else -> "Next check: this evening" }, 14, FontWeight.Bold) }
     CardBox { Hd("Why", "fixed medical rules, not AI", Code); c.ruleIds.forEach { T(trek.rules.ruleText[it] ?: it, 13, m = Modifier.padding(vertical = 3.dp).fillMaxWidth().background(Bg).padding(8.dp)) }
@@ -478,7 +478,7 @@ private fun PairScreen(trek: TrekApp) {
         Mu(if (waiting > 0) "$waiting update${if (waiting > 1) "s" else ""} waiting: sends by itself at the next signal." else s.lastSync?.let { "All sent. Last at ${hhmm(it)}${s.lastSyncPlace?.let { pl -> ", $pl" } ?: ""}." } ?: "Nothing to send yet.") }
     T("YOUR GROUP · ${s.people.size}", 11, FontWeight.ExtraBold, Mut, Modifier.padding(vertical = 6.dp))
     s.people.forEach { p -> val c = trek.latest(p.id); Row(Modifier.fillMaxWidth().padding(vertical = 3.dp).clip(RoundedCornerShape(16.dp)).background(Color.White).padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Avatar(p, c?.verdict, 32.dp); Spacer(Modifier.width(8.dp)); Column(Modifier.weight(1f)) { T(p.name, 15, FontWeight.Bold); Mu("${when (p.device) { "this" -> "this phone · leader"; "companion" -> if (p.paired) "own phone · paired" else "own phone · not paired"; else -> "no phone · you check them" }} · ${c?.let { "${if (it.by == "companion") "self-check" else "last check"} ${hhmm(it.at)} · ${it.total}/12" } ?: "no check yet"}") } } }
+        Avatar(p, c?.verdict, 32.dp); Spacer(Modifier.width(8.dp)); Column(Modifier.weight(1f)) { T(p.name, 15, FontWeight.Bold); Mu("${when (p.device) { "this" -> "this phone · leader"; "companion" -> if (p.paired) "own phone · paired" else "own phone · not paired"; else -> "no phone · you check them" }} · ${c?.let { "${if (it.by == "companion") "self-check" else "last check"} ${hhmm(it.at)} · ${it.scoreText()}" } ?: "no check yet"}") } } }
     var paste by remember { mutableStateOf("") }; var msg by remember { mutableStateOf("") }
     CardBox { Hd("Follow this trip", "family or agency scan once · read-only website", Cloud)
         Image(qrBitmap(follow).asImageBitmap(), "follow QR", Modifier.size(200.dp).align(Alignment.CenterHorizontally))
