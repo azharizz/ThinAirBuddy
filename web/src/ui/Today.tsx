@@ -105,7 +105,7 @@ function GetStarted() {
     { n: 'users', t: 'Add the people with you', sub: s.people.length ? s.people.map(x => x.name.split(' ')[0]).join(', ') : 'Name, age, language, medicines. Stays on this phone.', done: s.people.length > 0, to: '#/plan/people' },
     { n: 'link', t: 'Pair phones and family', sub: !s.people.length ? 'Own phones send their checks; family follows on the web.' : !own.length ? 'Nobody has an own phone. Family can follow any time from Pair.' : `${own.filter(x => x.paired).length} of ${own.length} own phones paired`, done: s.people.length > 0 && own.every(x => x.paired), to: '#/pair' },
     !p || m.none ? { n: 'down', t: 'Offline map', sub: p ? 'Give the plan places with a position (search or the map pin), then save their map here.' : 'Checked after the plan: the map of its area, to keep on this phone.', done: false, to: p ? '#/plan' : undefined }
-      : m.allSaved ? { n: 'down', t: 'Offline map saved', sub: `${m.parts.length > 1 ? `All ${m.parts.length} parts` : 'This area'} (${m.parts.map(x => x.size).join(' + ')}) work with no signal.`, done: true }
+      : m.allSaved ? { n: 'down', t: 'Offline map saved', sub: m.parts.length > 1 ? `All ${m.parts.length} parts (${m.parts.map(x => x.size).join(' + ')}) work with no signal.` : `This area (${m.parts[0].size}) works with no signal.`, done: true }
       : { n: 'down', t: 'Offline map', sub: (m.parts.length > 1 ? `${m.parts.length} parts (${savedN} saved), ${m.parts.map(x => x.size).join(' + ')}` : `This plan's area: ${next!.size}`) + (online ? '. Save it now, on Wi-Fi.' : '. Needs signal to download.'), done: false, act: btn(next) },
   ];
   const left = steps.filter(x => !x.done).length;

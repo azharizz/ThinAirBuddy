@@ -28,7 +28,7 @@ export function Plan({ wide, focus }: { wide?: boolean; focus?: string }) {
     setBusy(true);
     const r = await app.fillPlan(text);
     setBusy(false);
-    if (!r.ok) toast(r.why === 'queued' || r.why === 'no_device' ? 'No signal and no on-device AI here: pick a route or type the days.' : 'Could not read that. Type the days instead.');
+    if (!r.ok) toast(r.why === 'queued' || r.why === 'no_device' ? (app.isOnline() ? 'The cloud AI is not answering right now, and there is no on-device AI here: search the places or type the days.' : 'No signal and no on-device AI here: pick a route or type the days.') : 'Could not read that. Type the days instead.');
     else toast(`${r.source === 'cloud' ? 'Cloud AI' : 'On-device AI'} filled the days. ${r.unknown ? `${r.unknown} place(s) without a known altitude: type it in.` : 'Altitudes from the offline list.'}${r.source === 'device' ? ' With signal, the cloud re-checks the plan by itself.' : ''}`);
   }
   async function fillPhoto(f: File) {

@@ -114,7 +114,7 @@ private fun Root(app: AtgApp) {
                 Mu(when (screen) { "plan" -> "optional · works offline"; "pair" -> "family, agency, own phones"; else -> "${trek.placeHere() ?: "Your trip"}${trek.altNow()?.let { " · ${km(it)} m" } ?: ""}" }, 11.5)
             }
             val waiting = trek.state.jobs.count { it.state != "sent" }
-            if (waiting > 0) Chip("$waiting waiting", "clock", "a")
+            if (waiting > 0) Chip("$waiting ${if (trek.isOnline()) "sending" else "to send"}", "clock", "a")
             val on = trek.isOnline()
             Row(Modifier.padding(top = 6.dp).clip(RoundedCornerShape(50)).background(if (on) G2 else R2).clickable { trek.setForceOffline(!trek.state.forceOffline); scope.launch { runCatching { trek.syncNow() } } }.padding(horizontal = 9.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 Ic("signal", 12, if (on) GInk else RInk, 2.6f); Spacer(Modifier.width(4.dp)); T(if (trek.state.forceOffline) "No signal (test)" else if (on) "Signal" else "No signal", 11.5, FontWeight.ExtraBold, if (on) GInk else RInk) }
@@ -286,7 +286,7 @@ private fun TodayScreen(trek: TrekApp, go: (String) -> Unit) {
     val src = remember(cur.lat, cur.lng, trek.isOnline(), Maps.version) { Maps.source(ctx, cur.lat, cur.lng, trek.isOnline()) }
     if (src != null) {
         RealMap(src, trail, trek.help.mapNotNull { (n, g) -> if (g.lat != null && g.lng != null) MapPoint(n, g.lat, g.lng) else null }, if (down) s.descent?.let { d -> d.reachLat?.let { MapPoint(d.targetName ?: "Target", it, d.reachLng!!) } } else null, trek.placeHere(), down)
-        Mu(if (src.startsWith("pmtiles://file")) "Map saved on this phone: works with no signal." else "Map from the internet: save it for no signal in Plan → Ready for offline.", 11, Modifier.padding(top = 4.dp))
+        Mu(if (src.startsWith("pmtiles://file") || src.startsWith("ofm-file:")) "Map saved on this phone: works with no signal." else "Map from the internet: save it for no signal in Plan → Ready for offline.", 11, Modifier.padding(top = 4.dp))
         return
     }
     val near = { lat: Double, lng: Double -> kotlin.math.abs(lat - cur.lat) < .15 && kotlin.math.abs(lng - cur.lng) < .15 }
@@ -374,7 +374,7 @@ private fun PlanScreen(app: AtgApp, go: (String) -> Unit) {
         planWarnings(p!!.days, p.startAltM, trek.rules)[i]?.let { x -> Row(verticalAlignment = Alignment.Top, modifier = Modifier.padding(start = 26.dp, bottom = 4.dp)) {
             Ic(if (x.lvl == "r") "stop" else if (x.lvl == "i") "cable" else "alert", 12, if (x.lvl == "r") RInk else if (x.lvl == "a") AInk else Mut, m = Modifier.padding(top = 2.dp)); Spacer(Modifier.width(4.dp)); T(x.msg, 11.5, c = if (x.lvl == "r") RInk else if (x.lvl == "a") AInk else Mut) } } }
         if (p == null || p.days.isEmpty()) Mu("No days yet. Pick a route above, add days by hand, or fill them from text.", 12, Modifier.padding(6.dp))
-        BtnRow { SmallBtn("add day", ghost = true, icon = "plus") { val base = p ?: Plan("A", null, trek.placeHere() ?: "Start", trek.altNow() ?: 1400, emptyList(), null, trek.now()); trek.setPlan(base.copy(days = base.days + PlanDay("", null), editedAt = trek.now())) }
+        BtnRow { SmallBtn("add day", ghost = true, icon = "plus") { val here = trek.placeHere(); val hg = here?.let { trek.routes.lookup(it) }; val base = p ?: Plan("A", null, if (hg?.altM != null) here!! else "Start", hg?.altM ?: trek.altNow() ?: 1400, emptyList(), null, trek.now()); trek.setPlan(base.copy(days = base.days + PlanDay("", null), editedAt = trek.now())) }
             if (p != null) SmallBtn("clear plan", ghost = true, icon = "trash") { trek.setPlan(null) } } }
     // Fill from text / voice / photo
     var text by remember { mutableStateOf("") }
@@ -389,7 +389,7 @@ private fun PlanScreen(app: AtgApp, go: (String) -> Unit) {
         Area(text, "e.g. Dingboche tomorrow, rest there, then Lobuche, then Gorak Shep", 3) { text = it }
         BtnRow {
             SmallBtn(if (busy) "Filling…" else "Fill the days", icon = "rows", enabled = !busy && text.isNotBlank()) { busy = true; scope.launch { val (ok, src) = trek.fillPlan(text); busy = false
-                msg = if (ok) "${if (src == "cloud") "Cloud AI" else "On-device AI"} filled the days. Unknown places stay blank: type the altitude." else "No signal and no on-device AI here: pick a route or type the days." } }
+                msg = if (ok) "${if (src == "cloud") "Cloud AI" else "On-device AI"} filled the days. Unknown places stay blank: type the altitude." else if (trek.isOnline()) "The cloud AI is not answering right now, and there is no on-device AI here: search the places or type the days." else "No signal and no on-device AI here: pick a route or type the days." } }
             SmallBtn("Say it", ghost = true, icon = "mic") { speech.launch(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM).putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)) }
             SmallBtn("Photo", ghost = true, icon = "camera", enabled = online && !busy) { photo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
         }
@@ -734,7 +734,7 @@ private fun nextWhen(trek: TrekApp, at: Long): String = trek.facts().arrivedAt.l
         St("users", "Add the people with you", if (s.people.isNotEmpty()) s.people.joinToString(", ") { it.name.substringBefore(' ') } else "Name, age, language, medicines. Stays on this phone.", s.people.isNotEmpty(), "plan"),
         St("link", "Pair phones and family", if (s.people.isEmpty()) "Own phones send their checks; family follows on the web." else if (own.isEmpty()) "Nobody has an own phone. Family can follow any time from Pair." else "${own.count { it.paired }} of ${own.size} own phones paired", s.people.isNotEmpty() && own.all { it.paired }, "pair"),
         if (p == null || m.parts.isEmpty()) St("down", "Offline map", if (p != null) "Give the plan places with a position (search or the map pin), then save their map here." else "Checked after the plan: the map of its area, to keep on this phone.", false, if (p != null) "plan" else null)
-        else if (m.parts.all { it.saved }) St("down", "Offline map saved", "${if (m.parts.size > 1) "All ${m.parts.size} parts" else "This area"} (${m.parts.joinToString(" + ") { it.size }}) work with no signal.", true)
+        else if (m.parts.all { it.saved }) St("down", "Offline map saved", if (m.parts.size > 1) "All ${m.parts.size} parts (${m.parts.joinToString(" + ") { it.size }}) work with no signal." else "This area (${m.parts[0].size}) works with no signal.", true)
         else St("down", "Offline map", (if (m.parts.size > 1) "${m.parts.size} parts ($savedN saved), ${m.parts.joinToString(" + ") { it.size }}" else "This plan's area: ${next!!.size}") + if (trek.isOnline()) ". Save it now, on Wi-Fi." else ". Needs signal to download.", false))
     val left = steps.count { !it.done }
     if (left == 0 && s.people.isNotEmpty()) return
