@@ -6,9 +6,13 @@ export const freezeStorage = () => { frozen = true; };
 /** Real check: a tiny no-cache request with a short timeout. navigator.onLine is not trusted. */
 export class FetchConnectivity implements ConnectivityPort {
   constructor(private url = 'https://www.gstatic.com/generate_204', private timeoutMs = 4000) {}
+  /** Two tries: one slow or dropped request on a busy device must not flip the whole app to "No signal". */
   async check() {
-    try { await fetch(this.url, { method: 'HEAD', mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(this.timeoutMs) }); return true; }
-    catch { return false; }
+    for (let i = 0; i < 2; i++) {
+      try { await fetch(this.url, { method: 'HEAD', mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(this.timeoutMs) }); return true; }
+      catch { /* try once more */ }
+    }
+    return false;
   }
 }
 
