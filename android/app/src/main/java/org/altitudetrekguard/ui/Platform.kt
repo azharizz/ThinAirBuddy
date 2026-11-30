@@ -1,5 +1,7 @@
 package org.altitudetrekguard.ui
 
+import org.altitudetrekguard.BuildConfig
+
 import android.annotation.SuppressLint
 import android.app.AlarmManager
 import android.app.NotificationChannel
@@ -61,7 +63,7 @@ object Gps {
         }
         listener = l
         for (p in listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)) runCatching {
-            if (lm.isProviderEnabled(p)) { lm.requestLocationUpdates(p, 120_000L, 25f, l, Looper.getMainLooper()); lm.getLastKnownLocation(p)?.let { l.onLocationChanged(it) } }
+            if (lm.isProviderEnabled(p)) { lm.requestLocationUpdates(p, if (BuildConfig.DEBUG) 3_000L else 120_000L, if (BuildConfig.DEBUG) 0f else 25f, l, Looper.getMainLooper()); lm.getLastKnownLocation(p)?.let { l.onLocationChanged(it) } }
         }
     }
 }
