@@ -22,9 +22,19 @@ export function Eval() {
 
   async function run(target: 'device' | 'cloud') {
     const mode = target === 'device' ? 'only_on_device' : 'only_in_cloud';
+    let last = 0;
+    const gen = (text: string) => app.adapters.inference.generate({ task: 'extract', prompt: pack.tasks.extract.replace('{context}', 'no earlier check'), text, schema: SCHEMAS.symptoms, mode, model: app.rules.models.cloudLite });
     const call = async (text: string) => {
+      // ponytail: the free cloud plan allows 15 requests a minute: space cloud calls 4.2 s apart and wait out one 429.
+      if (target === 'cloud') { const w = last + 4200 - Date.now(); if (w > 0) await new Promise(res => setTimeout(res, w)); last = Date.now(); }
       const t0 = performance.now();
-      const r = await app.adapters.inference.generate({ task: 'extract', prompt: pack.tasks.extract.replace('{context}', 'no earlier check'), text, schema: SCHEMAS.symptoms, mode, model: app.rules.models.cloudLite });
+      let r;
+      try { r = await gen(text); }
+      catch (err) {
+        if (target !== 'cloud' || !String(err).includes('429')) throw err;
+        setBusy(b => `${b} · rate limit, waiting 60 s`); await new Promise(res => setTimeout(res, 60_000));
+        r = await gen(text);
+      }
       const v = parseAndValidate<Scores & { hints: string[] }>(r.raw, SCHEMAS.symptoms);
       return { v, ms: performance.now() - t0, source: r.source };
     };
