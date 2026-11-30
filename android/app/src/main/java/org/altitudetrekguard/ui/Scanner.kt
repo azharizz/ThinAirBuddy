@@ -12,6 +12,8 @@ import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
@@ -40,6 +42,7 @@ fun QrCamera(m: Modifier, onDenied: () -> Unit, onCode: (String) -> Unit) {
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed = it; if (!it) onDenied() }
     LaunchedEffect(Unit) { if (!allowed) ask.launch(Manifest.permission.CAMERA) }
     var frame by remember { mutableStateOf<ImageBitmap?>(null) }
+    var read by remember { mutableStateOf(false) }
     if (allowed) DisposableEffect(Unit) {
         val done = AtomicBoolean(false); val exec = Executors.newSingleThreadExecutor(); val main = ContextCompat.getMainExecutor(ctx)
         val future = ProcessCameraProvider.getInstance(ctx)
@@ -59,8 +62,11 @@ fun QrCamera(m: Modifier, onDenied: () -> Unit, onCode: (String) -> Unit) {
                     val rot = it.imageInfo.rotationDegrees
                     if (rot != 0) bmp = Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, Matrix().apply { postRotate(rot.toFloat()) }, false)
                     val shown = bmp.asImageBitmap()
-                    main.execute { frame = shown }
-                    if (text != null && done.compareAndSet(false, true)) main.execute { onCode(text) }
+                    if (text != null && done.compareAndSet(false, true)) {
+                        // Hold the frame that was read for a moment, outlined: people see what was scanned before the screen changes.
+                        main.execute { frame = shown; read = true }
+                        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ onCode(text) }, 1000)
+                    } else main.execute { frame = shown }
                 }
             }
             // A hidden preview stream next to the analysis one: some camera drivers (the Android emulator's) send no frames without it.
@@ -71,5 +77,5 @@ fun QrCamera(m: Modifier, onDenied: () -> Unit, onCode: (String) -> Unit) {
         }, main)
         onDispose { done.set(true); runCatching { future.get().unbindAll() }; exec.shutdown() }
     }
-    Box(m.background(Color(0xFF101624))) { frame?.let { Image(it, "camera", Modifier.fillMaxSize(), contentScale = ContentScale.Crop) } }
+    Box(m.background(Color(0xFF101624)).then(if (read) Modifier.border(4.dp, Color(0xFF2E9E5B)) else Modifier)) { frame?.let { Image(it, "camera", Modifier.fillMaxSize(), contentScale = ContentScale.Crop) } }
 }
