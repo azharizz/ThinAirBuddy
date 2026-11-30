@@ -57,12 +57,13 @@ fun State.toJson(): JsonObject = buildJsonObject {
         put("id", c.id); put("personId", c.personId); put("at", c.at); n("altM", c.altM); n("lat", c.lat); n("lng", c.lng); put("words", c.words)
         put("scores", c.scores.toJson()); put("tests", c.tests?.toJson() ?: JsonNull); put("flags", strs(c.flags)); put("verdict", c.verdict); put("ruleIds", strs(c.ruleIds))
         put("total", c.total); put("ams", c.ams); put("band", c.band); put("explain", buildJsonObject { put("title", c.explain.title); put("body", c.explain.body); put("source", c.explain.source) })
-        put("calls", c.calls); put("inferredBy", c.inferredBy); put("by", c.by); n("descentAltM", c.descentAltM) } })
+        put("calls", c.calls); put("inferredBy", c.inferredBy); put("by", c.by); n("descentAltM", c.descentAltM); put("unscored", c.unscored) } })
     put("trail", arr(trail) { p -> buildJsonObject { put("lat", p.lat); put("lng", p.lng); n("alt", p.alt); put("t", p.t); n("sig", p.sig); put("data", p.data) } })
     put("jobs", arr(jobs) { j -> buildJsonObject { put("id", j.id); put("type", j.type); put("createdAt", j.createdAt); str("path", j.path); put("data", j.data ?: JsonNull); str("qText", j.qText); str("qLang", j.qLang); put("state", j.state); put("tries", j.tries); n("sentAt", j.sentAt) } })
     put("answers", arr(answers) { a -> buildJsonObject { put("id", a.id); put("question", a.question); put("answer", a.answer); put("caution", a.caution); put("sources", strs(a.sources)); put("at", a.at); put("read", a.read) } })
     put("oxygen", buildJsonObject { put("cylinders", arr(oxygen.cylinders) { c -> buildJsonObject { put("litres", c.litres); put("startBar", c.startBar) } }); n("inUse", oxygen.inUse); n("since", oxygen.since); n("flowLpm", oxygen.flowLpm)
         put("reads", arr(oxygen.reads) { r -> buildJsonObject { put("cyl", r.cyl); put("at", r.at); put("gaugeBar", r.gaugeBar); put("tempC", r.tempC) } }) })
+    n("descentEndedAt", descentEndedAt)
     descent?.let { d -> put("descent", buildJsonObject { put("personId", d.personId); put("startedAt", d.startedAt); put("startAltM", d.startAltM); put("targetAltM", d.targetAltM); str("targetName", d.targetName); n("reachLat", d.reachLat); n("reachLng", d.reachLng); n("etaMin", d.etaMin); put("nextAt", d.nextAt) }) }
     put("events", arr(events) { e -> buildJsonObject { put("id", e.id); put("at", e.at); put("type", e.type); put("detail", e.detail); put("source", e.source); str("personId", e.personId) } })
     put("followerLangs", strs(followerLangs))
@@ -80,12 +81,14 @@ fun stateOf(o: JsonObject): State = State(
     checks = o.arr("checks").map { c -> val e = c["explain"]!!.jsonObject
         CheckRec(c.s("id")!!, c.s("personId")!!, c.ll("at")!!, c.i("altM"), c.dd("lat"), c.dd("lng"), c.s("words") ?: "", scoresOf(c["scores"]!!.jsonObject),
             c.obj("tests")?.let(::testsOf), c.strings("flags"), c.s("verdict")!!, c.strings("ruleIds"), c.i("total")!!, c.b("ams")!!, c.s("band")!!,
-            Explain(e.s("title")!!, e.s("body")!!, e.s("source")!!), c.i("calls")!!, c.s("inferredBy")!!, c.s("by") ?: "group", c.i("descentAltM")) },
+            Explain(e.s("title")!!, e.s("body")!!, e.s("source")!!), c.i("calls")!!, c.s("inferredBy")!!, c.s("by") ?: "group", c.i("descentAltM"),
+            unscored = c.b("unscored") ?: (c.s("verdict") == "go_down" && c.strings("flags").isNotEmpty() && c.i("total") == 0)) },
     trail = o.arr("trail").map { TrackPt(it.dd("lat")!!, it.dd("lng")!!, it.dd("alt"), it.ll("t")!!, it.i("sig"), it.b("data") == true) },
     jobs = o.arr("jobs").map { Job(it.s("id")!!, it.s("type")!!, it.ll("createdAt")!!, it.s("path"), it["data"] as? JsonObject, it.s("qText"), it.s("qLang"), it.s("state")!!, it.i("tries")!!, it.ll("sentAt")) },
     answers = o.arr("answers").map { Answer(it.s("id")!!, it.s("question")!!, it.s("answer")!!, it.s("caution")!!, it.strings("sources"), it.ll("at")!!, it.b("read") == true) },
     oxygen = o.obj("oxygen")?.let { x -> Oxygen(x.arr("cylinders").map { Cylinder(it.dd("litres")!!, it.dd("startBar")!!) }, x.i("inUse"), x.ll("since"), x.dd("flowLpm"),
         x.arr("reads").map { GaugeRead(it.i("cyl")!!, it.ll("at")!!, it.dd("gaugeBar")!!, it.dd("tempC")!!) }) } ?: Oxygen(),
+    descentEndedAt = o.ll("descentEndedAt"),
     descent = o.obj("descent")?.let { d -> Descent(d.s("personId")!!, d.ll("startedAt")!!, d.i("startAltM")!!, d.i("targetAltM")!!, d.s("targetName"), d.dd("reachLat"), d.dd("reachLng"), d.i("etaMin"), d.ll("nextAt")!!) },
     events = o.arr("events").map { Event(it.s("id")!!, it.ll("at")!!, it.s("type")!!, it.s("detail")!!, it.s("source")!!, it.s("personId")) },
     followerLangs = o.strings("followerLangs"),
