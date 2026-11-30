@@ -100,7 +100,7 @@ The reason for hybrid comes from where people are, not from the technology:
 - **Plans, re-checks, medicine answers, translations and reports** need a bigger model and live data, so they run **in the cloud**, at home or the moment signal returns.
 
 <p align="center">
-  <img src="submission/assets/hybrid-lanes.gif" alt="Animated diagram: three lanes. Gemini Nano on the phone reads words, asks one follow-up, explains, writes the incident log and handover card, and fills plans offline. Fixed code runs the Lake Louise score, danger signs, guided tests, ascent rules, sleeping altitude and oxygen time. Gemini in the cloud waits in the outbox with no signal, then plans, re-checks, answers medicine questions, writes family updates and drafts the incident report when signal returns." width="100%">
+  <img src="submission/assets/hybrid-lanes.gif" alt="Where does each AI job run? Eight jobs from one trip pass through the router: health words go to Gemini Nano on the phone, cloud-only jobs wait in the outbox with no signal, then go to Gemini in the cloud when signal returns. 4 on the phone, 4 in the cloud, 0 health words sent to the cloud." width="100%">
 </p>
 
 Every AI call goes through **Firebase AI Logic**, with one model instance per mode, chosen per job by our own router ([`web/src/domain/router.ts`](web/src/domain/router.ts), [`android/.../domain/Router.kt`](android/app/src/main/java/org/altitudetrekguard/domain/Router.kt)) from one shared policy ([`shared/rules/defaults.json`](shared/rules/defaults.json)):
@@ -225,7 +225,7 @@ Short excerpts from the 2:58 demo film, built from the real recordings.
 ## How it is built
 
 <p align="center">
-  <img src="submission/assets/architecture.gif" alt="Animated architecture: the Android app on the trail and the web app at home both call Firebase AI Logic, with Gemini Nano on the device and Gemini in the cloud; shared fixed code (rules, prompts, 12 schemas, routes, fixtures) runs on both; with no signal the phone keeps working and queues the outbox; when signal returns the outbox sends to Cloud Firestore, evacuation first, and the follow page updates. Firebase services: App Check, Anonymous Auth, Cloud Firestore, Remote Config, Hosting." width="100%">
+  <img src="submission/assets/architecture.gif" alt="How Thin Air Buddy is built, in six captioned steps: Remote Config and App Check; Gemini Nano checks Sofia with no signal; jobs wait in the outbox; signal back, the outbox syncs to Firestore with the evacuation first; Gemini in the cloud writes the family update and report; family and agency follow on the web." width="100%">
 </p>
 
 | Technology | Role in Thin Air Buddy |

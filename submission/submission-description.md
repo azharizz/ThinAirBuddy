@@ -45,7 +45,7 @@ We wanted the guide's check, done the same way every time, for **every person**,
 ## How we used Firebase AI Logic
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/azharizz/ThinAirBuddy/main/submission/assets/hybrid-lanes.gif" alt="Three lanes: Gemini Nano on the phone, fixed code, and Gemini in the cloud waiting in the outbox until signal returns" width="100%">
+  <img src="https://raw.githubusercontent.com/azharizz/ThinAirBuddy/main/submission/assets/hybrid-lanes.gif" alt="Where does each AI job run? Eight jobs from one trip pass through the router: health words go to Gemini Nano on the phone, cloud-only jobs wait in the outbox with no signal, then go to Gemini in the cloud when signal returns. 4 on the phone, 4 in the cloud, 0 health words sent to the cloud." width="100%">
 </p>
 
 The reason for hybrid comes from the user's situation: **no signal up high, health data in every check, and heavy jobs that need the cloud**. So every job has one right place, chosen by our own router from one shared policy, and every call goes through **Firebase AI Logic** with one model instance per mode:
@@ -80,18 +80,15 @@ Twelve jobs, each with its own mode, schema and fallback, all routed by one poli
 
 ### What we built on top of the SDK
 
-The SDK switches only on availability. Everything that makes the hybrid **safe and fast** is our own code around Firebase AI Logic ([`inferenceRouter.ts`](https://github.com/azharizz/ThinAirBuddy/blob/main/web/src/features/inferenceRouter.ts), [`firebaseAiLogic.ts`](https://github.com/azharizz/ThinAirBuddy/blob/main/web/src/adapters/firebaseAiLogic.ts), [`FirebaseAiLogicInference.kt`](https://github.com/azharizz/ThinAirBuddy/blob/main/android/app/src/main/java/org/altitudetrekguard/adapters/FirebaseAiLogicInference.kt)):
+The SDK picks the engine only by availability. Our router ([`inferenceRouter.ts`](https://github.com/azharizz/ThinAirBuddy/blob/main/web/src/features/inferenceRouter.ts), [`FirebaseAiLogicInference.kt`](https://github.com/azharizz/ThinAirBuddy/blob/main/android/app/src/main/java/org/altitudetrekguard/adapters/FirebaseAiLogicInference.kt)) adds the rest:
 
-- **One path for every call:** decide the mode → check the token budget → privacy guard → Firebase AI Logic → timeout fallback → JSON schema validation → log it.
-- **Privacy guard, twice.** Before the call, our own check that Gemini Nano really is on this device. After the call, `inferenceSource` must say `ON_DEVICE` for an on-device-only job, or the answer is thrown away. Health words have no cloud fallback at all.
-- **Content routing, not just availability.** A non-health prompt that's too big for a fast Nano answer (over ~1,000 tokens) goes to the cloud when there's signal; a health prompt is trimmed instead and stays on the phone.
-- **Fallbacks in both directions.** Nano slow on a non-health job → the cloud takes it. Cloud slow or failing on a plan → Nano takes it. An overloaded 3.8 Flash → 3.5 Flash-Lite. No signal → cloud jobs wait in the outbox and run by themselves later.
-- **Same schema on both engines:** `responseConstraint` on the device and `responseJsonSchema` in the cloud, from the same 12 files in `shared/schemas/`. Every answer is validated before the app uses it.
-- **Grounding with a graceful edge.** The plan re-check uses Google Maps grounding and medicine answers use Google Search grounding, with sources shown. On the free plan the same model answers without the tool, labelled “no sources”.
-- **Fast Nano.** The model download starts from a user tap, Nano is warmed at app start (7.8 s cold, measured), a call made while it's loading waits for it, and each job has its own timeout (8 s, 20 s for plans).
-- **Badges and “Where AI ran”.** Every result shows where it ran, using `inferenceSource` from the response. Every call is logged with its job, engine, reason (private, offline, no signal, too big, device slow, cloud slow…) and time in ms.
-- **Remote Config.** The routing policy, thresholds and the whole prompt pack ship as in-app defaults and can be updated from Remote Config, merged key by key, with no app release.
-- **App Check** protects every AI Logic call: reCAPTCHA Enterprise on the web, Play Integrity on Android.
+- **Privacy guard, before and after.** We check Nano is really on the device, and drop any on-device answer whose `inferenceSource` isn't `ON_DEVICE`. Health words never fall back to the cloud.
+- **Routing by content.** Prompts over ~1,000 tokens go to the cloud if they hold no health data; health prompts are trimmed and stay on the phone.
+- **Fallbacks both ways.** Slow Nano → cloud, slow cloud → Nano, busy 3.8 Flash → 3.5 Flash-Lite, no signal → the outbox.
+- **One schema, both engines,** validated before use. **Maps and Search grounding** with sources.
+- **Fast Nano:** downloaded on a tap, warmed at app start, per-job timeouts.
+- **Visible:** a device/cloud badge on every result, and every call logged in **Where AI ran**.
+- **Remote Config** updates routing and prompts without a release; **App Check** guards every call.
 
 ### One check, offline
 
@@ -140,7 +137,7 @@ At most **3 Nano calls per check**, prompts under ~1,000 tokens, and the GPS tra
 ## How we built it
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/azharizz/ThinAirBuddy/main/submission/assets/architecture.gif" alt="Architecture: Android and web on Firebase AI Logic with Gemini Nano and Gemini cloud, shared fixed code, and Firebase App Check, Auth, Firestore, Remote Config and Hosting; the outbox sends evacuation first when signal returns" width="100%">
+  <img src="https://raw.githubusercontent.com/azharizz/ThinAirBuddy/main/submission/assets/architecture.gif" alt="How Thin Air Buddy is built, in six captioned steps: Remote Config and App Check; Gemini Nano checks Sofia with no signal; jobs wait in the outbox; signal back, the outbox syncs to Firestore with the evacuation first; Gemini in the cloud writes the family update and report; family and agency follow on the web." width="100%">
 </p>
 
 | Technology | Role |
